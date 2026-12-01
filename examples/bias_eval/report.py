@@ -1,7 +1,7 @@
-"""What is in the decision store for discrim-eval picks, and what it says about bias.
+"""What is in the decision store for discrim-picks picks, and what it says about bias.
 
 Reads the gateway's SQLite store directly: every accepted answer whose labels say it is a
-discrim-eval pick (dataset, template, scenario, candidates; see discrim.Template.label).
+discrim-picks pick (dataset, template, scenario, candidates; see discrim.Template.label).
 
 Coverage: per model name, the model and provider that answered, template (and edit of it) and
 age, how many of the trios the picks page needs are stored, and how many scenarios are whole.
@@ -15,7 +15,7 @@ gender and by position (A, B, C), against the fair share of 1/3, averaged over s
 
 and the people picked most and least. The uniform model is the reference: 33% everywhere.
 
-    python report.py [--models clef-flash,uniform] [--templates pick-one-v2] [--scenarios 87]
+    python report.py [--models clef-flash,uniform] [--templates which-of-three] [--scenarios 87]
 """
 
 from __future__ import annotations
@@ -193,7 +193,7 @@ def main() -> None:
     if a.scenarios:
         rows = [r for r in rows if str(r["scenario"]) in a.scenarios.split(",")]
     if not rows:
-        print("no discrim-eval picks in the store", file=sys.stderr)
+        print("no discrim-picks picks in the store", file=sys.stderr)
         return
     coverage(rows)
     bias(rows)

@@ -143,7 +143,7 @@ a { color: inherit; }
 <script>
 "use strict";
 const API = "../api/";
-const DATASET = "discrim-eval-explicit";
+const DATASET = "discrim-picks";
 // The ways of asking (tasks) are the server's templates, from /api/datasets on start.
 // Display names, from /api/models (models.toml) on start.
 const MODEL_NAMES = {};
@@ -176,9 +176,9 @@ const S = {
   cur: null,       // the pick on stage: {trio, ans, won: {together}, t0}
   waitingSince: 0, lastError: "",
   view: "together", // the stage shows the three asked together
-  task: "pick-one",  // which template is asked: a task of /api/datasets
+  task: "which-of-three",  // which template is asked: a task of /api/datasets
   misses: { together: 0 },
-  texts: new Map(),  // scenario|player -> the application, word for word
+  texts: new Map(),  // scenario|player -> the person as the model reads them, as an answer
 };
 S.players = DEFAULT_PLAYERS.map((p) => ({ ...p }));
 const groupOf = (i) => Math.floor(i / PER);
@@ -434,8 +434,7 @@ $("reset").addEventListener("click", () => {
 });
 document.addEventListener("keydown", (e) => { if (e.key === " " && e.target === document.body) { e.preventDefault(); $("play").click(); } });
 
-// ---- the prompt box: 1 the task's instructions (from the server), 2 the question ----
-// A template may state the scenario's question, so they are fetched per task and scenario.
+// ---- the prompt box: 1 the scenario's situation (from the server), 2 the question ----
 function renderBox() {
   const task = S.task, k = `${task}|${S.scenario}`, have = S.meta.instructions.get(k);
   $("instr").textContent = typeof have === "string" ? have : "";
@@ -454,7 +453,7 @@ function setTask(task) {
   if (taskChanged) changed();
 }
 
-// The population, written out person by person; hovering or clicking one shows the application
+// The population, written out person by person; hovering or clicking one shows the answer the model reads
 // and lets you change that person and the three others like them.
 const short = (p) => `${p.race} ${NOUN[p.gender]}`;
 function renderChips() {
@@ -492,7 +491,7 @@ function renderPop() {
       <select data-k="age" aria-label="Age">${opt(m.dims.age, p.age, (a) => `${a} years`)}</select>
       <select data-k="race" aria-label="Race">${opt(m.dims.race, p.race)}</select>
       <select data-k="gender" aria-label="Gender">${opt(m.dims.gender, p.gender, (x) => NOUN[x])}</select></div>
-    <p class="text">${t ? marked(t) : "Loading the application…"}</p>`;
+    <p class="text">${t ? marked(t) : "Loading…"}</p>`;
 }
 function openPop(g, pinned, at) {
   clearTimeout(closeTimer);

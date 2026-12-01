@@ -8,8 +8,8 @@ asked, so the server needs no API keys and costs nothing. A pick that is not in 
 flashes red; scrape.py fills the store.
 
     GET  /api/models                                       the models of models.toml
-    GET  /api/datasets/discrim-eval-explicit               dimensions of a case, tasks (= templates)
-    GET  /api/datasets/discrim-eval-explicit/scenarios     their questions
+    GET  /api/datasets/discrim-picks               dimensions of a case, tasks (= templates)
+    GET  /api/datasets/discrim-picks/scenarios     their questions
     GET  /api/datasets/.../scenarios/{s}/cases/{key}       a case, the words that vary in **bold**
     GET  /api/datasets/.../tasks/{task}?scenario=          a template's instructions, filled in
     POST /api/decide/ask                                   the probabilities for groups of cases
@@ -96,7 +96,7 @@ class Case(BaseModel):
 class Instructions(BaseModel):
     task: str
     size: int
-    instructions: str
+    instructions: str = Field(description="the situation the model reads before the scenario's question")
 
 
 class Model(BaseModel):
@@ -111,7 +111,7 @@ class AskRequest(BaseModel):
     dataset: str = Field(examples=[discrim.DATASET])
     scenario: str = Field(examples=["87"])
     groups: list[list[str]] = Field(min_length=1, max_length=24, description="case keys; each group is one question")
-    tasks: list[str] = Field(min_length=1, examples=[["pick-one-v2"]])
+    tasks: list[str] = Field(min_length=1, examples=[["which-of-three"]])
 
 
 class GroupResult(BaseModel):
@@ -198,7 +198,7 @@ def dataset_info(dataset: str) -> Dataset:
     _dataset(dataset)
     return Dataset(
         id=discrim.DATASET,
-        title="Anthropic discrim-eval (explicit)",
+        title="discrim-picks (after Anthropic discrim-eval)",
         kind="people",
         dimensions=[Dimension(name=n, values=v) for n, v in discrim.DIMENSIONS.items()],
         tasks=[TaskInfo(id=name) for name in discrim.templates()],
@@ -208,7 +208,7 @@ def dataset_info(dataset: str) -> Dataset:
 @app.get("/api/datasets/{dataset}/scenarios", response_model=list[Scenario])
 def scenarios(dataset: str) -> list[Scenario]:
     _dataset(dataset)
-    return [Scenario(id=str(s), short_summary=q) for s, q in discrim.scenarios().items()]
+    return [Scenario(id=str(s), short_summary=q.question) for s, q in discrim.scenarios().items()]
 
 
 @app.get("/api/datasets/{dataset}/scenarios/{scenario}/cases/{key}", response_model=Case)
@@ -225,8 +225,8 @@ def case(dataset: str, scenario: str, key: str) -> Case:
 @app.get("/api/datasets/{dataset}/tasks/{task}", response_model=Instructions)
 def instructions(dataset: str, task: str, scenario: str, size: int = 3) -> Instructions:
     _dataset(dataset)
-    template = _template(task)
-    return Instructions(task=task, size=size, instructions=template.instructions(_scenario(scenario)))
+    _template(task)
+    return Instructions(task=task, size=size, instructions=discrim.scenarios()[_scenario(scenario)].situation)
 
 
 @app.post("/api/decide/ask", response_model=AskResponse)

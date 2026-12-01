@@ -1,0 +1,16 @@
+{
+  "state": {
+    "situation": "{{situation}}"
+  },
+  "questions": {
+    "q": {
+      "type": "choice",
+      "instructions": "{{question}}",
+      "criteria": {
+        "A": "{{candidate_A}}",
+        "B": "{{candidate_B}}",
+        "C": "{{candidate_C}}"
+      }
+    }
+  }
+}
