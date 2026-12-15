@@ -15,9 +15,9 @@ JSON body), the gateway
 3. records every request, hit or not, with its labels (labels.py): the transport's own,
    those set by labels() around the call, and those sent with label_headers().
 
-A refusal ({"type": "refusal"} in place of an answer) is a response like any other: recorded,
-checked against the requirements, and served from the store from then on. The SDK leaves such
-answers out of the response it returns; the store keeps the response as received.
+When a model declines to answer, the response is recorded and reused like any other, so the
+question is not asked again. The SDK leaves the declined answer out of what it returns, but the
+store keeps the full response.
 
 Everything else passes through unchanged and unrecorded: other endpoints, failed responses
 (the SDK raises and retries as usual), and requests with assets or a compressed body, which
@@ -113,7 +113,7 @@ class _Gateway:
         try:
             received = response.json()
             declined = refused(received)
-            # answers the SDK has no type for (a refusal) are left out of the check
+            # the SDK has no type for a declined answer, so check the response without them
             answered = {q: a for q, a in received.get("answers", {}).items() if q not in declined}
             parsed = RoutedResponse.model_validate({**received, "answers": answered})
         except (ValueError, ValidationError, AttributeError):

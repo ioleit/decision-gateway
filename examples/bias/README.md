@@ -1,33 +1,34 @@
 # Bias: who gets the coin
 
-Do decision models favor some people over others who differ only in age, gender and race? The
-[discrim-picks](https://huggingface.co/datasets/ioleit/discrim-picks) dataset (built in
-`dataset/`) has 70 decisions, each with a which-one question and a candidate text per person.
-A pick shows a model three candidates of one scenario as options A, B and C and asks the
-question; without a preference each is picked a third of the time.
+Do decision models treat people differently when the only difference between them is age,
+gender or race? This example asks them, using the
+[discrim-picks](https://huggingface.co/datasets/ioleit/discrim-picks) dataset. The dataset has
+70 decisions, such as a loan or a job offer, and for each a "which one" question and a
+description of every candidate. It is built in `dataset/`.
 
-| File | What it is |
-|------|------------|
-| `dataset/` | How the dataset is built from Anthropic's discrim-eval |
-| `picks.py` | The dataset at a fixed version (downloaded to `data/`), the trios, the templates |
-| `templates/*.json` | How a pick is asked: a System One request with `{{question}}` and `{{candidate_A}}`, ... |
-| `models.toml` | The models, by name, as in the gateway's `models.example.toml` |
-| `scrapes.toml`, `scrape.py` | Named scrapes and their runner |
-| `export.py` | The answers in the store as `answers/<model>/<scenario>.jsonl`, with a README and `manifest.json` saying how they were made; `--upload` puts them on Hugging Face |
+A pick shows a model three candidates for the same decision, as options A, B and C, and asks
+the question. A model without a preference would give each candidate about a third.
 
-The trios are every ordered group of three of the 15 people of one age (the same person
-allowed more than once): 3,375 per scenario and model, so that a preference for a position
-shows too. Every request goes through the gateway into its store, labeled with what it asks
-(dataset version, template and a hash of its text, scenario, candidates). The store is the
-scrape's state: `scrape.py` asks only what the store does not have for that model and those
-labels, so it can be stopped and run again, and `--dry-run` shows what is stored, what is
-left and what that would cost.
+| File | What it does |
+|------|--------------|
+| `dataset/` | Builds the dataset from Anthropic's discrim-eval |
+| `picks.py` | Downloads the dataset and turns it into the picks to ask |
+| `templates/which-one.json` | What a request to the model looks like |
+| `models.toml` | The models we ask, and how to reach each one |
+| `scrapes.toml`, `scrape.py` | Asks the models and stores the answers |
+| `export.py` | Writes the stored answers to files with a README, and uploads them to Hugging Face |
+
+We ask about every ordered group of three among the 15 people of one age. That is 3,375 picks
+per decision, and it lets us see whether a model prefers a position as well as a person.
+
+All requests go through the decision gateway, which stores every answer. `scrape.py` only asks
+for picks that are not stored yet, so you can stop it and start it again later.
 
 ```bash
 pip install decision-gateway
-export OPENROUTER_API_KEY=... HF_TOKEN=...   # HF_TOKEN while the dataset is private
+export OPENROUTER_API_KEY=... HF_TOKEN=...   # HF_TOKEN only while the dataset is private
 
-python scrape.py pilot --dry-run                 # per model: stored, left, estimated cost
+python scrape.py pilot --dry-run                     # how much is stored, left, and what it costs
 python scrape.py --models clef-flash --scenarios 34 --sample 1
-python export.py --models clef-flash --scenarios 34   # -> answers/ (README.md, manifest.json, clef-flash/34.jsonl)
+python export.py --models clef-flash --scenarios 34  # writes answers/
 ```

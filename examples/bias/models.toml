@@ -43,8 +43,9 @@ display_name = "Cloudflare Clef Flash"
 extra_body = { provider = { only = ["cloudflare"], allow_fallbacks = false } }
 requirements = { openrouter_response_provider = "Cloudflare" }
 
-# Added 2026-12-15 from OpenRouter's list of decision models (/api/v1/models?output_modalities=all).
-# Each is pinned to its one provider and requires the dated model id OpenRouter lists for it.
+# Added on 2026-12-15 from OpenRouter's list of decision models, which you get from
+# /api/v1/models?output_modalities=all. Each one is sent to a single provider, and an answer only
+# counts if it comes from the exact model version OpenRouter lists.
 
 [models.jev-1-14]
 backend = "openrouter"

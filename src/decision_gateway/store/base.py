@@ -8,8 +8,8 @@
                   whether it came from the store (a hit), and whether it was accepted.
 
 Nothing is updated or deleted. Stored answers are found by key (key.py) and then filtered by
-the requirements of the model name asking (constraints.py). decisions() reads them back by
-model name and labels: what was asked, what was answered (or declined), by whom, for how much.
+the requirements of the model name asking (constraints.py). decisions() reads the answers back,
+for example all answers of one model to requests with a given label.
 
 Store is the interface; sqlite.py has the implementation for now.
 """
@@ -68,14 +68,13 @@ class RequestEvent:
 
 @dataclass(frozen=True)
 class Decision:
-    """An accepted answer to a request made under a model name, with the request's labels: a
-    request event joined with the observation that answered it."""
+    """One answer from the store, together with the request it answered and that request's labels."""
 
     model: str  # the name in models.toml
     labels: dict[str, Any]
     request: dict[str, Any]  # the body as sent
     response: dict[str, Any]  # the body as received
-    asked_at: datetime  # UTC, when the answer was received
+    asked_at: datetime  # when the answer arrived, in UTC
     cost: float | None
     observation: str  # the observation's id
 
@@ -93,7 +92,7 @@ class Decision:
 
     @property
     def refused(self) -> list[str]:
-        """The questions the model declined to answer ({"type": "refusal"})."""
+        """The names of the questions the model declined to answer."""
         return systemone.refused(self.response)
 
 
@@ -107,6 +106,7 @@ class Store(Protocol):
         ...
 
     def decisions(self, model: str | None = None, labels: Mapping[str, Any] | None = None) -> Iterator[Decision]:
-        """The accepted answers, oldest first: for one model name or all, and for requests
-        whose labels have these values. A question asked again comes back once."""
+        """The answers in the store, oldest first. Pass a model name to get only that model's
+        answers, and labels to get only answers to requests that had those labels. A question
+        that was asked several times is returned once."""
         ...

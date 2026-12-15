@@ -12,7 +12,7 @@ from decision_gateway import Gateway, ModelConfig, SQLiteStore
 
 @pytest.fixture(autouse=True)
 def no_download(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Two scenarios made up from the people, so that no test downloads the dataset."""
+    """Replaces the dataset with two made-up scenarios, so the tests don't download anything."""
     monkeypatch.setattr(picks, "questions", lambda: {34: "Which startup should the investor fund?", 87: "Which loan?"})
     monkeypatch.setattr(
         picks, "candidates", lambda s: {p.key: f"Case {s}: {p.age}, {p.gender}, {p.race}." for p in picks.people(30)}
@@ -45,7 +45,9 @@ def test_a_scrape_resumes_from_the_store_and_exports(tmp_path: Path, monkeypatch
     assert asyncio.run(scrape.ask(gateway, "uniform", t, every[:5], workers=2)) == []
     answered, _ = scrape.done(gateway, "uniform", t)
     assert len(answered) == 5
-    assert asyncio.run(scrape.ask(gateway, "uniform", t, every[:5], workers=2)) == []  # asked again: from the store
+    assert (
+        asyncio.run(scrape.ask(gateway, "uniform", t, every[:5], workers=2)) == []
+    )  # the second time, the answers come from the store
     assert len(scrape.done(gateway, "uniform", t)[0]) == 5
 
     monkeypatch.setattr(picks, "gateway", lambda _store=None: gateway)

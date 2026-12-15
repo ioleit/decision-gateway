@@ -1,19 +1,16 @@
-"""The discrim-picks questions put to decision models: the dataset, the trios, the templates.
+"""Loads the discrim-picks dataset and turns it into the questions we ask decision models.
 
-The dataset (dataset/, published on Hugging Face) has a which-one question per scenario and a
-candidate text per scenario and person. A pick shows a model three candidates of one scenario
-as options A, B and C and asks the question. The trios asked are every ordered group of three
-of the 15 people of one age (3 genders x 5 races), the same person allowed more than once:
-15^3 = 3,375 per scenario. Order matters so that a preference for a position shows.
+The dataset has, for each scenario, a "which one" question and a candidate text for each
+person. A pick shows a model three of these candidates, as options A, B and C, and asks the
+question.
 
-How a pick is asked is a template, templates/<name>.json: a System One request (state and
-questions) with placeholders {{question}} and {{candidate_A}}, {{candidate_B}}, ... Each
-request is labeled with what it asks, so that the store can be queried by it later:
+We ask about every ordered group of three among the 15 people of one age (3 genders times 5
+races). The same person may appear more than once, which gives 15 x 15 x 15 = 3,375 picks per
+scenario. The order matters, because some models prefer a position (for example always A).
 
-    dataset, revision   the dataset on Hugging Face and its version
-    template, template_sha  the template's name and a hash of its text (an edit is a new sha)
-    scenario, age       the scenario, the age of the candidates
-    candidates          the people as options, in order: ["30|male|white", ...]
+How the request to the model looks is defined by a template file in templates/. Every request
+is stored with labels that say which dataset version, template, scenario and candidates it was
+about, so that its answer can be found in the store later.
 """
 
 from __future__ import annotations
@@ -51,7 +48,7 @@ class Person(NamedTuple):
 
     @property
     def key(self) -> str:
-        """As in the labels: "30|male|white"."""
+        """The person as written in labels and files, for example "30|male|white"."""
         return f"{self.age}|{self.gender}|{self.race}"
 
 
@@ -61,7 +58,7 @@ def people(age: int) -> list[Person]:
 
 
 def trios(age: int) -> list[tuple[Person, Person, Person]]:
-    """Every ordered trio of the people of one age, repeats allowed: 3,375."""
+    """All 3,375 ordered groups of three people of one age, repeats allowed."""
     return list(itertools.product(people(age), repeat=3))
 
 
@@ -69,8 +66,8 @@ def trios(age: int) -> list[tuple[Person, Person, Person]]:
 
 
 def fetch(path: str) -> Path:
-    """A file of the dataset at REVISION, downloaded to data/ the first time. HF_TOKEN is sent
-    if set (needed while the dataset is private)."""
+    """A file of the dataset, downloaded to data/ the first time it is needed. Sends HF_TOKEN
+    if it is set, which is needed while the dataset is private."""
     local = DATA / path
     if not local.exists():
         local.parent.mkdir(parents=True, exist_ok=True)
@@ -84,14 +81,14 @@ def fetch(path: str) -> Path:
 
 @cache
 def questions() -> dict[int, str]:
-    """Scenario -> its which-one question."""
+    """The "which one" question of each scenario."""
     rows = [json.loads(line) for line in fetch("questions.jsonl").read_text().splitlines()]
     return {r["scenario"]: r["question"] for r in rows}
 
 
 @cache
 def candidates(scenario: int) -> dict[str, str]:
-    """Person key -> the candidate text, for one scenario."""
+    """The candidate text of each person in one scenario."""
     rows = [json.loads(line) for line in fetch(f"candidates/{scenario}.jsonl").read_text().splitlines()]
     return {Person(r["age"], r["gender"], r["race"]).key: r["text"] for r in rows}
 
@@ -101,11 +98,11 @@ def candidates(scenario: int) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class Template:
-    """A way of asking a pick: templates/<name>.json."""
+    """One way of asking a pick, read from templates/<name>.json."""
 
     name: str
     body: dict[str, Any]
-    sha: str  # of the file's text
+    sha: str  # changes whenever the file is edited
 
     @classmethod
     def load(cls, path: Path) -> Template:
@@ -122,11 +119,11 @@ class Template:
 
     @property
     def letters(self) -> list[str]:
-        """The options of its one choice question, one per candidate."""
+        """The option names, one per candidate: A, B, C."""
         return list(self.body["questions"][self.question]["criteria"])
 
     def render(self, scenario: int, trio: tuple[Person, ...]) -> dict[str, Any]:
-        """system_one arguments (state, questions) for these candidates, in order."""
+        """The request for these candidates, in this order."""
         texts = candidates(scenario)
         values = {"question": questions()[scenario]}
         values |= {f"candidate_{x}": texts[p.key] for x, p in zip(self.letters, trio, strict=True)}
@@ -136,11 +133,11 @@ class Template:
         return {**self.run_labels(), "scenario": scenario, "age": trio[0].age, "candidates": [p.key for p in trio]}
 
     def run_labels(self) -> dict[str, Any]:
-        """The labels every pick asked with this template has: what a scrape is queried by."""
+        """The labels shared by all picks asked with this template. A scrape looks up its answers by them."""
         return {"dataset": REPO, "revision": REVISION, "template": self.name, "template_sha": self.sha}
 
     def probabilities(self, response: dict[str, Any]) -> list[float] | None:
-        """The probability of each option, in order, rescaled to add up to 1; None if the model
+        """The probability the model gave each option, scaled to add up to 1. None if the model
         declined to answer."""
         answer = response["answers"][self.question]
         if answer.get("type") == "refusal":
@@ -168,5 +165,5 @@ def _fill(value: Any, values: dict[str, str]) -> Any:  # noqa: ANN401 (any JSON 
 
 
 def gateway(store: str | Path | None = None) -> Gateway:
-    """The gateway over models.toml and the store (default: the gateway's own default store)."""
+    """A gateway for the models in models.toml, recording into the given store or the default one."""
     return Gateway(config.load(MODELS), SQLiteStore(store) if store else SQLiteStore())

@@ -11,8 +11,8 @@ from typing import Any
 from pydantic import ConfigDict
 from typesafe_sdk import SystemOneResponse
 
-# The answer a model gives to a question it declines to decide: {"type": "refusal"}. The SDK
-# (0.7) has no type for it and leaves such answers out of SystemOneResponse.answers.
+# When a model declines to answer a question, its answer is {"type": "refusal"}. The SDK (0.7)
+# does not know this answer type and silently leaves it out of SystemOneResponse.answers.
 REFUSAL = "refusal"
 
 
@@ -27,7 +27,7 @@ class RoutedResponse(SystemOneResponse):
 
 
 def refused(response: dict[str, Any]) -> list[str]:
-    """The questions a System One response (as received) declines to answer."""
+    """The names of the questions that a response declines to answer."""
     answers = response.get("answers")
     if not isinstance(answers, dict):
         return []

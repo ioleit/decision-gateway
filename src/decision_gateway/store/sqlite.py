@@ -118,8 +118,8 @@ class SQLiteStore:
                 raise ValueError(f"label name {name!r}: letters, digits and _ only")
             where.append(f"json_extract(r.labels, '$.{name}') = json_extract(?, '$')")
             params.append(canonical(value))
-        # One row per question (model name, key, labels): the first accepted answer. SQLite
-        # takes the other columns from the row where min() is found.
+        # A question can have been asked several times; return its first answer only. SQLite
+        # fills the other columns from the row that has the smallest time.
         query = (
             "SELECT r.model, r.labels, o.request, o.response, o.asked_at, o.cost, o.id, min(r.at) "  # noqa: S608 (label names checked above)
             "FROM requests r JOIN observations o ON o.id = r.observation "

@@ -1,20 +1,19 @@
-"""Ask decision models the picks, through the gateway, into its store.
+"""Asks decision models the picks and stores their answers.
 
-A scrape is models x scenarios at one age, with one template: every ordered trio of the 15
-people of that age per scenario (see picks.py). Named scrapes are in scrapes.toml; options
-override them.
+A scrape is a set of models and scenarios, usually one of the named scrapes in scrapes.toml.
+Before asking a model, the script looks up which picks the store already has an answer for,
+and only asks the others. So you can stop a scrape at any time and run it again later to
+continue. Picks a model declined to answer are stored too, and are not asked again.
 
-What is in the store already is not asked again: before asking, the store is queried for the
-model's answers with the scrape's labels (Store.decisions), and only the rest is asked. So a
-scrape can be stopped at any time (Ctrl-C) and run again to go on. --dry-run asks nothing: it
-shows per model what is stored, what is left and what that would cost at the mean cost of the
-model's stored answers. A pick the model declined to answer is stored too, and not asked again.
+With --dry-run nothing is asked. Instead it shows, for each model, how many picks are stored,
+how many are left, and roughly what the rest would cost.
 
     python scrape.py pilot --dry-run
     python scrape.py pilot --models clef-flash
     python scrape.py --models clef-flash --scenarios 34 --sample 1
 
-OpenRouter models need OPENROUTER_API_KEY; the dataset needs HF_TOKEN while it is private.
+Models on OpenRouter need OPENROUTER_API_KEY. While the dataset is private, downloading it
+needs HF_TOKEN.
 """
 
 from __future__ import annotations
@@ -38,14 +37,14 @@ if TYPE_CHECKING:
 
 
 def picks_of(template: picks.Template, scenarios: list[int], age: int) -> list[dict[str, Any]]:
-    """Every pick of the scrape, as its labels; the request is rendered when it is asked."""
+    """All picks of a scrape, each described by its labels."""
     return [template.labels(s, trio) for s in scenarios for trio in picks.trios(age)]
 
 
 def done(
     gateway: Gateway, model: str, template: picks.Template
 ) -> tuple[set[tuple[int, tuple[str, ...]]], list[float]]:
-    """The picks of this template the model has answered: (scenario, candidates), and their costs."""
+    """Which picks the model has already answered, and what those answers cost."""
     answered, costs = set(), []
     for d in gateway.store.decisions(model, template.run_labels()):
         answered.add((d.labels["scenario"], tuple(d.labels["candidates"])))
@@ -57,7 +56,7 @@ def done(
 async def ask(
     gateway: Gateway, model: str, template: picks.Template, todo: list[dict[str, Any]], workers: int
 ) -> list[str]:
-    """Ask each pick once; returns the errors."""
+    """Asks the model each pick and returns the errors that came back."""
     errors: list[str] = []
     gate = asyncio.Semaphore(workers)
     n, t0 = 0, time.monotonic()

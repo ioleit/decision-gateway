@@ -3,9 +3,9 @@
     python upload.py                  # opens a new pull request
     python upload.py --pr 1           # adds a commit to pull request #1
 
-The dataset's files are replaced by the ones in out/: files not in out/ are deleted, except
-.gitattributes and answers/, which ../export.py uploads. So the pull request shows the whole
-change to the dataset. Needs HF_TOKEN with write access
+The files on Hugging Face are replaced by the ones in out/, and files that are no longer in out/
+are deleted, so the pull request shows the whole change. The answers/ folder is left alone,
+because ../export.py uploads it separately. Needs HF_TOKEN with write access
 and `pip install huggingface_hub`.
 """
 

@@ -35,7 +35,7 @@ class FakeTransport(httpx2.BaseTransport, httpx2.AsyncBaseTransport):
         self.delay = delay
         self.statuses: list[int] = []  # answered in order with these HTTP errors, then normally
         self.wrong = False  # answer another question than the one asked
-        self.refuse = False  # decline every question: {"type": "refusal"}
+        self.refuse = False  # decline to answer every question
         self.calls = 0
         self.requests: list[dict[str, Any]] = []
         self._lock = threading.Lock()

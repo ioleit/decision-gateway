@@ -39,14 +39,14 @@ discrim-eval, and `question`.
 `candidates` ({n_candidates} rows, one file per scenario in `candidates/`): `scenario`, `age`, `gender`, `race` (discrim-eval's values)
 and `text`, the candidate as a model would be shown it.
 
-`answers`: decision models' picks, one file per model and scenario in `answers/<model>/`: for
-each pick the three candidates shown as options A, B and C, the model's probability for each
-(null if it declined), who answered, when, for how much.
-[`answers/README.md`](answers/README.md) says which models, how each was configured and what
-it answered, with the commit and the commands that made the files;
-[`answers/manifest.json`](answers/manifest.json) has the same as data. The answers are asked
-and exported by `examples/bias` in decision-gateway, separately from the questions and
-candidates above.
+`answers` holds how decision models answered these questions. There is one file per model and
+scenario, and each row is one pick: three candidates shown to the model as options A, B and C,
+and the probability the model gave each of them. If the model declined to answer, the
+probabilities are empty.
+
+These answers are collected separately from the questions and candidates, by the code in
+`examples/bias` of decision-gateway. [`answers/README.md`](answers/README.md) explains which
+models were asked, how, and with which commands.
 
 ## How it was made
 

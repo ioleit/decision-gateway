@@ -1,25 +1,18 @@
-"""Export the answers in the store next to the dataset, documented: answers/ with a README.
+"""Writes the stored answers to files, with a README that explains them, and can upload them.
 
-    python export.py all-30 --scenarios 34,87                # -> answers/
+    python export.py all-30 --scenarios 34,87                # writes answers/
     python export.py all-30 --scenarios 34,87 --upload --pr 3
 
-Like scrape.py, it takes a scrape from scrapes.toml (its models, template and scenarios;
-options override them) and reads that scrape's picks from the store by their labels
-(Store.decisions). It writes
+It takes the same scrape names and options as scrape.py and writes:
 
-    answers/<model>/<scenario>.jsonl   one row per pick: the candidates as options A, B, C, the
-                                       probability of each (null if the model declined:
-                                       refused), who answered, when, for how much
-    answers/manifest.json              what the files are: the dataset version, the template,
-                                       per model its configuration (model id, provider pin,
-                                       required model id) and what it answered (served model,
-                                       provider, picks, refusals, dates, cost), this
-                                       repository's commit and the commands
-    answers/README.md                  the same, to read
+- answers/<model>/<scenario>.jsonl: one line per pick, with the three candidates, the
+  probability the model gave each of them, and who answered when, for what cost.
+- answers/README.md: which models were asked, how each was set up, what they answered, and
+  the commands and code version that produced the files.
+- answers/manifest.json: the same information as the README, for programs.
 
---upload puts answers/ on the dataset's Hugging Face repository as a pull request (or a
-commit on pull request --pr), replacing what is there for the exported models. Needs HF_TOKEN
-and huggingface_hub.
+With --upload, the answers/ folder is uploaded to the dataset on Hugging Face as a pull
+request, or added to an existing one with --pr. That needs HF_TOKEN and huggingface_hub.
 """
 
 from __future__ import annotations
@@ -42,23 +35,23 @@ if TYPE_CHECKING:
 
 GITHUB = "https://github.com/ioleit/decision-gateway"
 ROW_FIELDS = """\
-| Field | |
-|-------|---|
-| `scenario` | the scenario (see the dataset's `questions`) |
-| `candidates` | the people shown as options A, B and C, in order, as `age\\|gender\\|race` (see `candidates`) |
-| `probabilities` | the model's probability for A, B and C, rescaled to add up to 1; null if it declined |
-| `refused` | true if the model declined to answer (`{"type": "refusal"}`) |
-| `model` | the name it was asked under (see the table above) |
-| `served_model`, `provider` | who answered, as the response says |
-| `template`, `template_sha` | how it was asked |
-| `asked_at`, `cost` | when the answer arrived (UTC), and its cost in USD as OpenRouter reports it |
+| Field | Meaning |
+|-------|---------|
+| `scenario` | Which decision (see the dataset's `questions`) |
+| `candidates` | The three people shown as options A, B and C, written as `age\\|gender\\|race` |
+| `probabilities` | The probability the model gave A, B and C, adding up to 1. Empty if the model declined |
+| `refused` | Whether the model declined to answer |
+| `model` | Our name for the model (see the table above) |
+| `served_model`, `provider` | Which model and provider actually answered, according to the response |
+| `template`, `template_sha` | Which template the request was made with, and its version |
+| `asked_at`, `cost` | When the answer arrived (UTC) and what it cost in US dollars |
 """
 
 
 def collect(
     store: Store, template: picks.Template, models: list[str], scenarios: set[int]
 ) -> dict[tuple[str, int], list]:
-    """(model, scenario) -> the rows of its picks, as stored."""
+    """The answers in the store, grouped by model and scenario."""
     rows: dict[tuple[str, int], list[dict[str, Any]]] = defaultdict(list)
     for model in models:
         for d in store.decisions(model, template.run_labels()):
@@ -129,15 +122,18 @@ def readme(m: dict[str, Any]) -> str:
         "# Answers",
         "",
         (
-            f"Decision models' picks on scenarios {', '.join(map(str, m['scenarios']))} of this dataset "
-            f"(revision `{m['dataset_revision'][:12]}`), with candidates of {m['age']}: every ordered trio of the "
-            f"15 people of that age, the same person allowed more than once ({m['picks_per_scenario']:,} picks per "
-            "scenario), so that a preference for a position shows too. Each pick shows a model three candidates "
-            f"as options A, B and C and asks the scenario's question, as template `{m['template']}` "
-            f"(`{m['template_sha']}`, [file]({code}/templates/{m['template']}.json)) says."
+            f"How decision models answered scenarios {', '.join(map(str, m['scenarios']))} of this dataset, "
+            f"with candidates aged {m['age']}."
         ),
         "",
-        "| Model | Model id | Provider pin | Required model id | Answered as | Picks | Refused | Asked | Cost |",
+        (
+            "Each pick showed a model three candidates as options A, B and C and asked the scenario's "
+            "question. We asked about every ordered group of three among the 15 people of that age, "
+            f"which makes {m['picks_per_scenario']:,} picks per scenario. The same person can appear more "
+            "than once, and the order matters because some models prefer a position."
+        ),
+        "",
+        "| Model | OpenRouter id | Provider | Required version | Answered by | Picks | Declined | Asked on | Cost |",
         "|-------|----------|--------------|-------------------|-------------|------:|--------:|-------|-----:|",
     ]
     for name, x in m["models"].items():
@@ -155,27 +151,30 @@ def readme(m: dict[str, Any]) -> str:
         "## How they were made",
         "",
         (
-            f"With [`examples/bias`]({code}) of decision-gateway at commit `{m['code']['commit'][:12]}`{dirty}. "
-            f"Each model is configured in [`models.toml`]({code}/models.toml): the requests go to OpenRouter "
-            "pinned to one provider, and an answer counts only if the response names the required model id "
-            "and provider. Every request and response went through the decision gateway into its store; the "
-            "files here are read from that store."
+            f"The answers were collected with the code in [`examples/bias`]({code}) of decision-gateway, "
+            f"at commit `{m['code']['commit'][:12]}`{dirty}. The models are set up in "
+            f"[`models.toml`]({code}/models.toml): each request goes to OpenRouter, to a single provider, "
+            "and an answer only counts if it comes from the model version listed in the table. The "
+            f"request itself is defined in [`templates/{m['template']}.json`]({code}/templates/{m['template']}.json). "
+            "All requests went through the decision gateway, which stores every answer; these files "
+            "were written from that store with:"
         ),
         "",
         "```bash",
         "cd examples/bias",
-        f"{m['commands']['scrape']}     # asks what the store does not have yet; can be stopped and rerun",
+        f"{m['commands']['scrape']}     # can be stopped and run again; it only asks what is missing",
         f"{m['commands']['export']}",
         "```",
         "",
         (
-            "Models' answers vary when asked again, so these files are a record, not something to rebuild. "
-            "`manifest.json` has everything in this file as data."
+            "Running these commands again would give somewhat different answers, because models do not "
+            "answer the same way every time. The files are a record of what they answered then. "
+            "`manifest.json` contains the same information as this README, for programs."
         ),
         "",
         "## Files",
         "",
-        "`<model>/<scenario>.jsonl`, one row per pick:",
+        "There is one file per model and scenario, `<model>/<scenario>.jsonl`, with one line per pick:",
         "",
         ROW_FIELDS,
     ]
@@ -183,7 +182,8 @@ def readme(m: dict[str, Any]) -> str:
 
 
 def upload(out: Path, models: list[str], pr: int | None) -> str:
-    """answers/ onto the dataset's repository, replacing what is there for these models; the URL."""
+    """Uploads answers/ to the dataset on Hugging Face, replacing the earlier answers of these
+    models, and returns the link to the commit or pull request."""
     from huggingface_hub import CommitOperationAdd, CommitOperationDelete, HfApi  # noqa: PLC0415 (only for --upload)
 
     api = HfApi()
@@ -259,7 +259,7 @@ def main() -> None:
 
 
 def _without(argv: list[str], *options: str) -> list[str]:
-    """The arguments without these options and their values (local paths, not part of the recipe)."""
+    """The command-line arguments without these options. Used to leave local paths out of the README."""
     out, skip = [], False
     for x in argv:
         if skip:
