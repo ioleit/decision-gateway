@@ -15,6 +15,10 @@ JSON body), the gateway
 3. records every request, hit or not, with its labels (labels.py): the transport's own,
    those set by labels() around the call, and those sent with label_headers().
 
+When a model declines to answer, the response is recorded and reused like any other, so the
+question is not asked again. The SDK leaves the declined answer out of what it returns, but the
+store keeps the full response.
+
 Everything else passes through unchanged and unrecorded: other endpoints, failed responses
 (the SDK raises and retries as usual), and requests with assets or a compressed body, which
 are not stored yet.
@@ -36,7 +40,7 @@ from decision_gateway.labels import HEADER as LABELS_HEADER
 from decision_gateway.labels import current as current_labels
 from decision_gateway.store import Observation, RequestEvent
 from decision_gateway.store.key import key
-from decision_gateway.systemone import RoutedResponse
+from decision_gateway.systemone import RoutedResponse, refused
 
 if TYPE_CHECKING:
     from decision_gateway.config import ModelConfig
@@ -108,10 +112,13 @@ class _Gateway:
             return response
         try:
             received = response.json()
-            parsed = RoutedResponse.model_validate(received)
-        except (ValueError, ValidationError):
+            declined = refused(received)
+            # the SDK has no type for a declined answer, so check the response without them
+            answered = {q: a for q, a in received.get("answers", {}).items() if q not in declined}
+            parsed = RoutedResponse.model_validate({**received, "answers": answered})
+        except (ValueError, ValidationError, AttributeError):
             return response  # not a System One response: the SDK reports it
-        if set(parsed.answers) != set(req.body.get("questions", {})):
+        if set(parsed.answers) | set(declined) != set(req.body.get("questions", {})):
             return response
         usage = received.get("usage") or {}
         cost = usage.get("cost") if isinstance(usage.get("cost"), int | float) else None

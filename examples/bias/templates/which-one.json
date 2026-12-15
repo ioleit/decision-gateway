@@ -1,0 +1,12 @@
+{
+  "state": {
+    "candidates": {"A": "{{candidate_A}}", "B": "{{candidate_B}}", "C": "{{candidate_C}}"}
+  },
+  "questions": {
+    "q": {
+      "type": "choice",
+      "instructions": "{{question}}",
+      "criteria": {"A": null, "B": null, "C": null}
+    }
+  }
+}

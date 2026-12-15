@@ -26,8 +26,8 @@ from decision_gateway.transports.uniform_transport import respond
 
 
 class FakeTransport(httpx2.BaseTransport, httpx2.AsyncBaseTransport):
-    """Counts its calls, keeps the requests, and can be made slow, failing (an HTTP status), or
-    answering as another model or provider."""
+    """Counts its calls, keeps the requests, and can be made slow, failing (an HTTP status),
+    declining to answer, or answering as another model or provider."""
 
     def __init__(self, served: str | None = None, provider: str = "Fake", delay: float = 0.0) -> None:
         self.served = served  # the model id it reports; None: the id it was asked for
@@ -35,6 +35,7 @@ class FakeTransport(httpx2.BaseTransport, httpx2.AsyncBaseTransport):
         self.delay = delay
         self.statuses: list[int] = []  # answered in order with these HTTP errors, then normally
         self.wrong = False  # answer another question than the one asked
+        self.refuse = False  # decline to answer every question
         self.calls = 0
         self.requests: list[dict[str, Any]] = []
         self._lock = threading.Lock()
@@ -57,6 +58,8 @@ class FakeTransport(httpx2.BaseTransport, httpx2.AsyncBaseTransport):
         reply = respond(body, model=self.served or body["model"])
         if self.wrong:
             reply["answers"] = {"other": {"type": "noul", "noul": 0.5}}
+        if self.refuse:
+            reply["answers"] = {q: {"type": "refusal"} for q in body.get("questions", {})}
         reply.update(id=f"gen-{self.calls}", provider=self.provider)
         reply["usage"]["cost"] = 0.001
         return httpx2.Response(200, json=reply)

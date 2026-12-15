@@ -1,0 +1,32 @@
+# Scrapes we run, by name. Run one with
+#
+#     python scrape.py <name> [--dry-run] [--models a,b] [--sample N]
+#
+# Each scrape says which models to ask (names from models.toml), which scenarios ("all" or a
+# list of ids), the age of the candidates, and which template to use. "workers" is how many
+# requests to send at the same time (16 if not set).
+#
+# One scenario means 3,375 picks per model; all 70 scenarios mean 236,250.
+
+[pilot]
+about = "30 random picks per model, to check each model still answers and what it costs"
+age = 30
+scenarios = "all"
+template = "which-one"
+models = [
+    "jev", "jev-1-14", "microsoft-decision-1", "microsoft-decision-1-1", "liquid-d1-3-ultra", "pplx-decider-1-2",
+    "gemini-decision-1", "openai-decisions", "bison-1", "clef", "clef-2", "clef-flash",
+]
+sample = 30
+
+[all-30]
+about = "Every trio of every scenario, candidates of 30, every model"
+age = 30
+scenarios = "all"
+template = "which-one"
+# The newest model of each company on OpenRouter. The pilot on 2026-12-15 put the cost of the
+# whole scrape at about $57; adding clef-2 would cost another $29.
+models = [
+    "uniform", "jev-1-14", "microsoft-decision-1-1", "liquid-d1-3-ultra", "pplx-decider-1-2", "gemini-decision-1",
+    "openai-decisions", "bison-1", "clef-flash",
+]

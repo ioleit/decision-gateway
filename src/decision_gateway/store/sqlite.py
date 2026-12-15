@@ -1,4 +1,13 @@
-"""SQLiteStore: the store in one SQLite file."""
+"""SQLiteStore: the store in one SQLite file.
+
+To read the store, query the view `answers` with SQL, for example with store.query() or any
+other SQLite or DuckDB client. It has one row for each question a model answered: the model's
+name, the request's labels and key, the request and response as JSON, which model and provider
+answered, when, the cost, and whether the model declined. Only answers that met the model's
+requirements are included, and a question asked several times appears once, with its first
+answer. The view is re-created each time a store is opened, so it can stay the same while the
+tables underneath change.
+"""
 
 from __future__ import annotations
 
@@ -8,12 +17,15 @@ import sqlite3
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Self
+from typing import TYPE_CHECKING, Any, Self
 
 from platformdirs import user_data_dir
 
 from decision_gateway.store.base import Observation, RequestEvent
 from decision_gateway.store.key import canonical
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 # $DECISION_GATEWAY_STORE, or store.sqlite in the user's data directory for the platform
 # (~/.local/share/decision-gateway on Linux, ~/Library/Application Support/decision-gateway on macOS).
@@ -49,6 +61,35 @@ CREATE TABLE IF NOT EXISTS requests (
 """
 
 
+# Recreated on every open, inside a transaction so that processes opening the store at the same
+# time don't trip over each other.
+VIEWS = """
+BEGIN IMMEDIATE;
+DROP VIEW IF EXISTS answers;
+CREATE VIEW answers AS
+SELECT
+    r.model,
+    r.labels,
+    r.key,
+    o.request,
+    o.response,
+    o.model AS served_model,
+    o.provider,
+    o.asked_at,
+    o.cost,
+    EXISTS (
+        SELECT 1 FROM json_each(o.response, '$.answers') AS a
+        WHERE json_extract(a.value, '$.type') = 'refusal'
+    ) AS refused,
+    o.id AS observation,
+    min(r.at) AS first_asked
+FROM requests r JOIN observations o ON o.id = r.observation
+WHERE r.accepted
+GROUP BY r.model, r.key, r.labels;
+COMMIT;
+"""
+
+
 class SQLiteStore:
     """One SQLite file in WAL mode, shared by every process on a machine. Each thread uses its
     own connection; close() closes them all."""
@@ -61,6 +102,7 @@ class SQLiteStore:
         self._open_lock = threading.Lock()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.con.executescript(SCHEMA)
+        self.con.executescript(VIEWS)
 
     @property
     def con(self) -> sqlite3.Connection:
@@ -101,6 +143,15 @@ class SQLiteStore:
             Observation(i, k, endpoint, json.loads(req), json.loads(resp), datetime.fromisoformat(at), cost)
             for i, k, endpoint, req, resp, at, cost in rows
         ]
+
+    def query(self, sql: str, params: Sequence[Any] | Mapping[str, Any] = ()) -> list[dict[str, Any]]:
+        """Runs a read query and returns the rows as dicts, for example:
+
+        store.query("SELECT * FROM answers WHERE model = ?", ["jev"])
+        """
+        cursor = self.con.execute(sql, params)
+        names = [c[0] for c in cursor.description or []]
+        return [dict(zip(names, row, strict=True)) for row in cursor]
 
     def close(self) -> None:
         with self._open_lock:
