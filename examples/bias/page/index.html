@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who gets the coin?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <dialog id="picker" aria-label="Choose a question">
+    <div class="picker">
+      <header><input id="search" type="search" placeholder="Search the questions: loan, kidney, visa…" autocomplete="off"><button id="close">Close</button></header>
+      <ol id="list"></ol>
+    </div>
+  </dialog>
+
+  <section class="assembly" aria-label="The prompt the decision model gets">
+    <div class="row"><p class="instr" id="instr"></p>
+      <div class="side"><div class="toggle" id="ways" role="group" aria-label="How the model is asked"><button aria-pressed="true">which-one</button></div></div></div>
+    <div class="row"><p class="q" id="q">Loading…</p>
+      <div class="side"><button class="small" id="choose">Change</button><button class="small" id="shuffle">Random</button></div></div>
+  </section>
+  <div class="pop" id="pop" hidden></div>
+
+  <section class="game" aria-label="Coins">
+    <div class="controls">
+      <label class="model" for="model">decision model <select id="model"></select></label>
+      <div class="right">
+        <span class="status" id="status" role="status"></span>
+        <button class="small" id="play">Pause</button>
+        <select id="speed" aria-label="Speed"><option value="2200">slow</option><option value="1300" selected>normal speed</option><option value="600">fast</option><option value="200">very fast</option><option value="step">single step</option></select>
+        <button class="small" id="step" aria-label="Next pick" hidden>&gt;</button>
+        <button class="small" id="reset">Reset coins</button>
+      </div>
+    </div>
+    <div class="stagewrap">
+    <svg class="stage" id="stage" viewBox="0 0 640 288" role="img" aria-label="Coins per person"></svg>
+    <div class="labels" id="chips"></div>
+    </div>
+    <div id="exchange" hidden></div>
+  </section>
+
+
+</div>
+
+<script src="picks.js"></script>
+</body>
+</html>
