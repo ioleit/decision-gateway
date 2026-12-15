@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Any
 import picks
 
 if TYPE_CHECKING:
-    from decision_gateway import Store
+    from decision_gateway import SQLiteStore
 
 GITHUB = "https://github.com/ioleit/decision-gateway"
 ROW_FIELDS = """\
@@ -49,27 +49,28 @@ ROW_FIELDS = """\
 
 
 def collect(
-    store: Store, template: picks.Template, models: list[str], scenarios: set[int]
+    store: SQLiteStore, template: picks.Template, models: list[str], scenarios: set[int]
 ) -> dict[tuple[str, int], list]:
-    """The answers in the store, grouped by model and scenario."""
+    """The answers in the store, grouped by model and scenario. Reads the store's `answers` view."""
     rows: dict[tuple[str, int], list[dict[str, Any]]] = defaultdict(list)
     for model in models:
-        for d in store.decisions(model, template.run_labels()):
-            if d.labels["scenario"] not in scenarios:
+        for a in picks.answers(store, model, template, responses=True):
+            scenario = a["labels"]["scenario"]
+            if scenario not in scenarios:
                 continue
-            rows[model, d.labels["scenario"]].append(
+            rows[model, scenario].append(
                 {
-                    "scenario": d.labels["scenario"],
-                    "candidates": d.labels["candidates"],
-                    "probabilities": template.probabilities(d.response),
-                    "refused": bool(d.refused),
+                    "scenario": scenario,
+                    "candidates": a["labels"]["candidates"],
+                    "probabilities": template.probabilities(a["response"]),
+                    "refused": bool(a["refused"]),
                     "model": model,
-                    "served_model": d.served_model,
-                    "provider": d.provider,
+                    "served_model": a["served_model"],
+                    "provider": a["provider"],
                     "template": template.name,
                     "template_sha": template.sha,
-                    "asked_at": d.asked_at.isoformat(),
-                    "cost": d.cost,
+                    "asked_at": a["asked_at"],
+                    "cost": a["cost"],
                 }
             )
     return rows

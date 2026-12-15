@@ -45,12 +45,9 @@ def done(
     gateway: Gateway, model: str, template: picks.Template
 ) -> tuple[set[tuple[int, tuple[str, ...]]], list[float]]:
     """Which picks the model has already answered, and what those answers cost."""
-    answered, costs = set(), []
-    for d in gateway.store.decisions(model, template.run_labels()):
-        answered.add((d.labels["scenario"], tuple(d.labels["candidates"])))
-        if d.cost is not None:
-            costs.append(d.cost)
-    return answered, costs
+    rows = picks.answers(gateway.store, model, template)  # type: ignore[arg-type]
+    answered = {(r["labels"]["scenario"], tuple(r["labels"]["candidates"])) for r in rows}
+    return answered, [r["cost"] for r in rows if r["cost"] is not None]
 
 
 async def ask(

@@ -147,6 +147,23 @@ class Template:
         return [probs.get(x, 0.0) / total for x in self.letters]
 
 
+def answers(store: SQLiteStore, model: str, template: Template, *, responses: bool = False) -> list[dict[str, Any]]:
+    """The model's stored answers to picks asked with this template, from the store's `answers`
+    view, with the labels parsed. The responses are included only if asked for, because they
+    are large."""
+    columns = "labels, served_model, provider, asked_at, cost, refused" + (", response" if responses else "")
+    conditions = " AND ".join(f"json_extract(labels, '$.{name}') = ?" for name in template.run_labels())
+    rows = store.query(
+        f"SELECT {columns} FROM answers WHERE model = ? AND {conditions} ORDER BY first_asked, observation",  # noqa: S608 (fixed names)
+        [model, *template.run_labels().values()],
+    )
+    for row in rows:
+        row["labels"] = json.loads(row["labels"])
+        if responses:
+            row["response"] = json.loads(row["response"])
+    return rows
+
+
 def template(name: str) -> Template:
     path = TEMPLATES / f"{name}.json"
     if not path.exists():

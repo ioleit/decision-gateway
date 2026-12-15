@@ -2,8 +2,6 @@ import multiprocessing as mp
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import pytest
-
 from decision_gateway.store import Observation, RequestEvent, SQLiteStore
 
 T0 = datetime(2026, 10, 16, 12, 0, tzinfo=UTC)
@@ -36,34 +34,34 @@ def test_requests_are_recorded(tmp_path: Path) -> None:
         assert row == ("jev", '{"item":1,"run":"r1"}', "1", 1, 1)
 
 
-def test_decisions_by_model_and_labels(tmp_path: Path) -> None:
+def test_the_answers_view(tmp_path: Path) -> None:
     with SQLiteStore(tmp_path / "s.sqlite") as store:
         store.append_observation(obs("1"))
-        store.append_observation(obs("2", k="k2", at=T0 + timedelta(seconds=1)))
-        a = {"dataset": "d", "scenario": 34, "candidates": ["x", "y"]}
+        refusal = Observation("2", "k2", "http://x/v1/systemone", {}, {"answers": {"q": {"type": "refusal"}}}, T0)
+        store.append_observation(refusal)
+        a = {"scenario": 34}
         store.append_request(RequestEvent("r1", T0, "jev", "k", a, "1", accepted=True))
         store.append_request(RequestEvent("r2", T0 + timedelta(seconds=5), "jev", "k", a, "1", hit=True, accepted=True))
-        store.append_request(RequestEvent("r3", T0, "jev", "k2", {**a, "scenario": 35}, "2", accepted=True))
-        store.append_request(RequestEvent("r4", T0, "clef", "k2", a, "2", accepted=False, reason="provider"))
-        store.append_request(RequestEvent("r5", T0, "jev", "k3", a))  # no answer
+        store.append_request(RequestEvent("r3", T0, "jev", "k2", {"scenario": 35}, "2", accepted=True))
+        store.append_request(RequestEvent("r4", T0, "clef", "k", a, "1", accepted=False, reason="provider"))
+        store.append_request(RequestEvent("r5", T0, "jev", "k3", a))  # never answered
 
-        everything = list(store.decisions())
-        assert [(d.model, d.observation, d.labels["scenario"]) for d in everything] == [
-            ("jev", "1", 34),
-            ("jev", "2", 35),
+        rows = store.query("SELECT model, labels, served_model, cost, refused FROM answers ORDER BY key")
+        assert rows == [
+            {"model": "jev", "labels": '{"scenario":34}', "served_model": "m", "cost": 0.1, "refused": 0},
+            {"model": "jev", "labels": '{"scenario":35}', "served_model": None, "cost": None, "refused": 1},
         ]
-        assert everything[0].served_model == "m"
-        assert everything[0].provider == "P"
-        assert everything[0].cost == 0.1
-        assert [d.observation for d in store.decisions("jev", {"scenario": 35})] == ["2"]
-        assert [d.observation for d in store.decisions("jev", {"candidates": ["x", "y"], "dataset": "d"})] == ["1", "2"]
-        assert list(store.decisions("clef")) == []
-        assert list(store.decisions(labels={"dataset": "other"})) == []
+        sql = "SELECT count(*) AS n FROM answers WHERE model = ? AND json_extract(labels, '$.scenario') = ?"
+        assert store.query(sql, ["jev", 35]) == [{"n": 1}]
 
 
-def test_decisions_reject_odd_label_names(tmp_path: Path) -> None:
-    with SQLiteStore(tmp_path / "s.sqlite") as store, pytest.raises(ValueError, match="label name"):
-        list(store.decisions(labels={"a') OR 1 --": 1}))
+def test_an_older_store_file_gets_the_current_view(tmp_path: Path) -> None:
+    path = tmp_path / "s.sqlite"
+    with SQLiteStore(path) as store:
+        store.con.executescript("DROP VIEW answers; CREATE VIEW answers AS SELECT 1 AS old;")
+    with SQLiteStore(path) as store:
+        names = [c[1] for c in store.con.execute("PRAGMA table_info(answers)")]
+        assert "refused" in names
 
 
 def test_reopen_keeps_everything(tmp_path: Path) -> None:

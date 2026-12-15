@@ -156,9 +156,9 @@ def test_a_refusal_is_recorded_and_served_from_the_store(store: SQLiteStore, fak
     assert fake.calls == 1
     assert first.answers == second.answers == {}  # the SDK has no type for a refusal
     assert rows(store, "SELECT hit, accepted FROM requests ORDER BY at") == [(0, 1), (1, 1)]
-    (decision,) = store.decisions("m", {"pick": 1})
-    assert decision.refused == ["pick"]
-    assert decision.response["answers"] == {"pick": {"type": "refusal"}}
+    (answer,) = store.query("SELECT response, refused FROM answers")
+    assert answer["refused"] == 1
+    assert json.loads(answer["response"])["answers"] == {"pick": {"type": "refusal"}}
 
 
 @pytest.mark.parametrize(
