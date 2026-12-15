@@ -25,7 +25,7 @@ DEFAULT_PATH = Path(
     os.environ.get("DECISION_GATEWAY_STORE") or Path(user_data_dir("decision-gateway")) / "store.sqlite"
 ).expanduser()
 
-_LABEL = re.compile(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*")
+_LABEL = re.compile(r"[A-Za-z0-9_]+")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS observations (
@@ -115,7 +115,7 @@ class SQLiteStore:
             params.append(model)
         for name, value in (labels or {}).items():
             if not _LABEL.fullmatch(name):
-                raise ValueError(f"label name {name!r}: letters, digits, _ and dots only")
+                raise ValueError(f"label name {name!r}: letters, digits and _ only")
             where.append(f"json_extract(r.labels, '$.{name}') = json_extract(?, '$')")
             params.append(canonical(value))
         # One row per question (model name, key, labels): the first accepted answer. SQLite

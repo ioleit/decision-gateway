@@ -108,6 +108,5 @@ class Store(Protocol):
 
     def decisions(self, model: str | None = None, labels: Mapping[str, Any] | None = None) -> Iterator[Decision]:
         """The accepted answers, oldest first: for one model name or all, and for requests
-        whose labels have these values (a dotted name reaches into a nested label). A
-        question asked again under the same model name and labels is answered once."""
+        whose labels have these values. A question asked again comes back once."""
         ...
