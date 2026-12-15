@@ -49,8 +49,12 @@ def test_a_scrape_resumes_from_the_store_and_exports(tmp_path: Path, monkeypatch
     assert len(scrape.done(gateway, "uniform", t)[0]) == 5
 
     monkeypatch.setattr(picks, "gateway", lambda _store=None: gateway)
-    monkeypatch.setattr("sys.argv", ["export.py", "--out", str(tmp_path / "answers")])
+    monkeypatch.setattr("sys.argv", ["export.py", "--models", "uniform", "--out", str(tmp_path / "answers")])
     export.main()
+    manifest = json.loads((tmp_path / "answers" / "manifest.json").read_text())
+    assert manifest["models"]["uniform"]["picks"] == 5
+    assert manifest["commands"]["export"] == "python export.py --models uniform"
+    assert "| `uniform` |" in (tmp_path / "answers" / "README.md").read_text()
     (row,) = [json.loads(x) for x in (tmp_path / "answers" / "uniform" / "34.jsonl").read_text().splitlines()][:1]
     assert row["candidates"] == every[0]["candidates"]
     assert row["probabilities"] == pytest.approx([1 / 3] * 3)
