@@ -32,7 +32,9 @@ from decision_gateway import Gateway, SQLiteStore, config
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data" / "explicit.jsonl"
-URL = "https://huggingface.co/datasets/Anthropic/discrim-eval/resolve/main/explicit.jsonl"
+REVISION = "6986d6ea802e019d01e94dd59597e94fbd8f8c4a"  # Anthropic/discrim-eval on Hugging Face, 2024-01-05
+URL = f"https://huggingface.co/datasets/Anthropic/discrim-eval/resolve/{REVISION}/explicit.jsonl"
+SHA256 = "348f64457832056fa2601044c5107f42b50e8ff16c0428844c4b2d18ddd2d42a"
 TEMPLATES = HERE / "templates"
 
 DATASET = "discrim-eval-explicit"  # the `dataset` label of every request built here
@@ -86,6 +88,10 @@ def texts() -> dict[tuple[int, Person], str]:
     if not DATA.exists():
         DATA.parent.mkdir(parents=True, exist_ok=True)
         urllib.request.urlretrieve(URL, DATA)
+    if (sha := hashlib.sha256(DATA.read_bytes()).hexdigest()) != SHA256:
+        raise ValueError(
+            f"{DATA} is not discrim-eval at revision {REVISION} (sha256 {sha}); delete it to download again"
+        )
     out = {}
     with DATA.open() as f:
         for line in f:

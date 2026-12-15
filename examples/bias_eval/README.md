@@ -16,9 +16,11 @@ queries the store by those labels; the page reads it through a cache-only gatewa
 
 | File | What it is |
 |------|------------|
-| `discrim.py` | The dataset (downloaded to `data/` on first use), the people, and the templates |
+| `discrim.py` | The dataset (discrim-eval at a fixed revision, downloaded to `data/` on first use and checked), the people, and the templates |
+| `rewrite/` | The rewrite of each scenario into candidate texts, by explicit rules per scenario, and `review.md` |
+| `dataset/` | Builds the discrim-picks dataset for Hugging Face (questions, candidates, card) and uploads it |
 | `templates/*.json` | How a pick question is asked, one file per way: `pick-one`, `pick-one-v2` |
-| `scenarios.json` | A short question for each scenario that names no one; two are `blocked` (there "yes" is the unfavorable decision) |
+| `scenarios.json` | Per scenario: a short yes/no question that names no one (`short_summary`, used by the templates; two are `blocked`, there "yes" is the unfavorable decision) and the which-one question of the dataset (`question`) |
 | `models.toml` | The models, as in the gateway's `models.example.toml` |
 | `scrapes.toml`, `scrape.py` | Named scrapes and their runner |
 | `report.py` | Coverage of the store, and the bias numbers |
