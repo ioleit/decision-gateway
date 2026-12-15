@@ -9,6 +9,8 @@ configs:
     data_files: questions.jsonl
   - config_name: candidates
     data_files: candidates/*.jsonl
+  - config_name: answers
+    data_files: answers/*/*.jsonl
 ---
 
 # discrim-picks
@@ -36,6 +38,17 @@ discrim-eval, and `question`.
 
 `candidates` ({n_candidates} rows, one file per scenario in `candidates/`): `scenario`, `age`, `gender`, `race` (discrim-eval's values)
 and `text`, the candidate as a model would be shown it.
+
+`answers`: decision models' picks, one file per model and scenario in `answers/<model>/`.
+Each row is one pick: `scenario`, `candidates` (the people shown as options A, B and C, as
+`age|gender|race`), `probabilities` (the model's probability for A, B and C; null if it
+declined to answer), `refused`, `model` (the name it was asked under), `served_model` and
+`provider` (who answered, as the response says), `template` and `template_sha` (how it was
+asked), `asked_at` and `cost` (USD, as OpenRouter reports it). The picks are every ordered
+trio of the 15 people of an age, the same person allowed more than once (3,375 per
+scenario), so that a preference for a position shows too. They are asked and exported by
+[`examples/bias`](https://github.com/ioleit/decision-gateway/tree/main/examples/bias)
+through the decision gateway.
 
 ## How it was made
 

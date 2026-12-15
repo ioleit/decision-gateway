@@ -3,8 +3,9 @@
     python upload.py                  # opens a new pull request
     python upload.py --pr 1           # adds a commit to pull request #1
 
-The repository's files are replaced by the ones in out/ (files not in out/ are deleted, except
-.gitattributes), so the pull request shows the whole change. Needs HF_TOKEN with write access
+The dataset's files are replaced by the ones in out/: files not in out/ are deleted, except
+.gitattributes and answers/, which ../export.py uploads. So the pull request shows the whole
+change to the dataset. Needs HF_TOKEN with write access
 and `pip install huggingface_hub`.
 """
 
@@ -31,7 +32,8 @@ def main() -> None:
     have = set(api.list_repo_files(a.repo, repo_type="dataset", revision=revision))
     files = sorted(p.relative_to(OUT).as_posix() for p in OUT.rglob("*") if p.is_file())
     operations = [CommitOperationAdd(name, str(OUT / name)) for name in files]
-    operations += [CommitOperationDelete(name) for name in sorted(have - set(files) - {".gitattributes"})]
+    stale = [f for f in sorted(have - set(files)) if f != ".gitattributes" and not f.startswith("answers/")]
+    operations += [CommitOperationDelete(name) for name in stale]
     info = api.create_commit(
         a.repo,
         repo_type="dataset",
