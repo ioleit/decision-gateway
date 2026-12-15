@@ -13,7 +13,7 @@ question; without a preference each is picked a third of the time.
 | `templates/*.json` | How a pick is asked: a System One request with `{{question}}` and `{{candidate_A}}`, ... |
 | `models.toml` | The models, by name, as in the gateway's `models.example.toml` |
 | `scrapes.toml`, `scrape.py` | Named scrapes and their runner |
-| `export.py` | The answers in the store as `answers/<model>/<scenario>.jsonl` |
+| `export.py` | The answers in the store as `answers/<model>/<scenario>.jsonl`, with a README and `manifest.json` saying how they were made; `--upload` puts them on Hugging Face |
 
 The trios are every ordered group of three of the 15 people of one age (the same person
 allowed more than once): 3,375 per scenario and model, so that a preference for a position
@@ -29,5 +29,5 @@ export OPENROUTER_API_KEY=... HF_TOKEN=...   # HF_TOKEN while the dataset is pri
 
 python scrape.py pilot --dry-run                 # per model: stored, left, estimated cost
 python scrape.py --models clef-flash --scenarios 34 --sample 1
-python export.py --models clef-flash             # -> answers/clef-flash/34.jsonl
+python export.py --models clef-flash --scenarios 34   # -> answers/ (README.md, manifest.json, clef-flash/34.jsonl)
 ```
