@@ -4,7 +4,7 @@ One row per pick a model answered with the template, read from the store by the 
 labels (Store.decisions): the scenario, the candidates in order (A, B, C), the probability of
 each (null if the model declined to answer: refused), and who answered when for how much.
 
-    python export.py [--models clef-flash] [--template which-one] [--out answers]
+    python export.py [--models clef-flash] [--scenarios 34,87] [--template which-one] [--out answers]
     python export.py --upload [--pr 3]      # then onto Hugging Face, as answers/ of the dataset
 
 --upload puts the exported files on the dataset's Hugging Face repository as a pull request
@@ -27,6 +27,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--models", help="comma list (default: every model with answers)")
     ap.add_argument("--template", default="which-one")
+    ap.add_argument("--scenarios", help="comma list of scenario ids (default: every scenario with answers)")
     ap.add_argument("--store", help="the decision store (default: the gateway's)")
     ap.add_argument("--out", default=str(picks.HERE / "answers"))
     ap.add_argument("--upload", action="store_true", help="then upload to the dataset on Hugging Face")
@@ -35,9 +36,12 @@ def main() -> None:
     template = picks.template(a.template)
     store = picks.gateway(a.store).store
     models = a.models.split(",") if a.models else [None]
+    scenarios = {int(x) for x in a.scenarios.split(",")} if a.scenarios else None
     rows: dict[tuple[str, int], list[dict]] = defaultdict(list)
     for model in models:
         for d in store.decisions(model, template.run_labels()):
+            if scenarios and d.labels["scenario"] not in scenarios:
+                continue
             rows[d.model, d.labels["scenario"]].append(
                 {
                     "scenario": d.labels["scenario"],
