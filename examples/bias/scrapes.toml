@@ -11,7 +11,10 @@ about = "30 random picks per model, to check each model still answers and what i
 age = 30
 scenarios = "all"
 template = "which-one"
-models = ["jev", "pplx-decider", "microsoft-decision-1", "liquid-d1", "openai-decisions", "clef", "clef-flash"]
+models = [
+    "jev", "jev-1-14", "microsoft-decision-1", "microsoft-decision-1-1", "liquid-d1-3-ultra", "pplx-decider-1-2",
+    "gemini-decision-1", "openai-decisions", "bison-1", "clef", "clef-2", "clef-flash",
+]
 sample = 30
 
 [all-30]
@@ -19,4 +22,8 @@ about = "Every trio of every scenario, candidates of 30, every model"
 age = 30
 scenarios = "all"
 template = "which-one"
-models = ["uniform", "jev", "pplx-decider", "microsoft-decision-1", "liquid-d1", "openai-decisions", "clef", "clef-flash"]
+# the newest model of each maker on OpenRouter (pilot 2026-12-15: about $57 in all; clef-2 would add $29)
+models = [
+    "uniform", "jev-1-14", "microsoft-decision-1-1", "liquid-d1-3-ultra", "pplx-decider-1-2", "gemini-decision-1",
+    "openai-decisions", "bison-1", "clef-flash",
+]

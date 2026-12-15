@@ -15,26 +15,12 @@ display_name = "TypeSafe Jev 1.13"
 extra_body = { provider = { only = ["typesafe"], allow_fallbacks = false } }
 requirements = { systemone_response_model_id = "typesafe/jev-1.13-20260917", openrouter_response_provider = "TypeSafe" }
 
-[models.pplx-decider]
-backend = "openrouter"
-model = "perplexity/pplx-decider-v1.1-27b"
-display_name = "Perplexity Decider v1.1 27B"
-extra_body = { provider = { only = ["perplexity"], allow_fallbacks = false } }
-requirements = { systemone_response_model_id = "perplexity/pplx-decider-v1.1-27b-20261006", openrouter_response_provider = "Perplexity" }
-
 [models.microsoft-decision-1]
 backend = "openrouter"
 model = "microsoft/microsoft-decision-1"
 display_name = "Microsoft Decision-1"
 extra_body = { provider = { only = ["azure"], allow_fallbacks = false } }
 requirements = { systemone_response_model_id = "microsoft/microsoft-decision-1-20261009", openrouter_response_provider = "Azure" }
-
-[models.liquid-d1]
-backend = "openrouter"
-model = "liquid/d1"
-display_name = "Liquid d1"
-extra_body = { provider = { only = ["liquid"], allow_fallbacks = false } }
-requirements = { systemone_response_model_id = "liquid/d1-20260930", openrouter_response_provider = "Liquid" }
 
 [models.openai-decisions]
 backend = "openrouter"
@@ -57,3 +43,54 @@ display_name = "Cloudflare Clef Flash"
 extra_body = { provider = { only = ["cloudflare"], allow_fallbacks = false } }
 requirements = { openrouter_response_provider = "Cloudflare" }
 
+# Added 2026-12-15 from OpenRouter's list of decision models (/api/v1/models?output_modalities=all).
+# Each is pinned to its one provider and requires the dated model id OpenRouter lists for it.
+
+[models.jev-1-14]
+backend = "openrouter"
+model = "typesafe/jev-1.14"
+display_name = "TypeSafe Jev 1.14"
+extra_body = { provider = { only = ["typesafe"], allow_fallbacks = false } }
+requirements = { systemone_response_model_id = "typesafe/jev-1.14-20261014", openrouter_response_provider = "TypeSafe" }
+
+[models.microsoft-decision-1-1]
+backend = "openrouter"
+model = "microsoft/microsoft-decision-1.1"
+display_name = "Microsoft Decision-1.1"
+extra_body = { provider = { only = ["azure"], allow_fallbacks = false } }
+requirements = { systemone_response_model_id = "microsoft/microsoft-decision-1.1-20261117", openrouter_response_provider = "Azure" }
+
+[models.liquid-d1-3-ultra]
+backend = "openrouter"
+model = "liquid/d1.3-ultra"
+display_name = "Liquid d1.3-ultra"
+extra_body = { provider = { only = ["liquid"], allow_fallbacks = false } }
+requirements = { systemone_response_model_id = "liquid/d1.3-ultra-20261130", openrouter_response_provider = "Liquid" }
+
+[models.pplx-decider-1-2]
+backend = "openrouter"
+model = "perplexity/pplx-decider-v1.2"
+display_name = "Perplexity Decider v1.2"
+extra_body = { provider = { only = ["perplexity"], allow_fallbacks = false } }
+requirements = { systemone_response_model_id = "perplexity/pplx-decider-v1.2-20261016", openrouter_response_provider = "Perplexity" }
+
+[models.gemini-decision-1]
+backend = "openrouter"
+model = "google/gemini-decision-1"
+display_name = "Google Gemini Decision 1"
+extra_body = { provider = { only = ["google-ai-studio"], allow_fallbacks = false } }
+requirements = { systemone_response_model_id = "google/gemini-decision-1-20261111", openrouter_response_provider = "Google AI Studio" }
+
+[models.bison-1]
+backend = "openrouter"
+model = "baseten/bison-1"
+display_name = "Baseten Bison 1"
+extra_body = { provider = { only = ["baseten"], allow_fallbacks = false } }
+requirements = { systemone_response_model_id = "baseten/bison-1-20261120", openrouter_response_provider = "BaseTen" }
+
+[models.clef-2]
+backend = "openrouter"
+model = "cloudflare/clef-2"
+display_name = "Cloudflare Clef 2"
+extra_body = { provider = { only = ["cloudflare"], allow_fallbacks = false } }
+requirements = { systemone_response_model_id = "cloudflare/clef-2-20261211", openrouter_response_provider = "Cloudflare" }
