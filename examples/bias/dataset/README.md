@@ -16,7 +16,7 @@ becomes a candidate: the same text with the yes/no question taken out.
 | `upload.py` | Puts `out/` on Hugging Face as a pull request (needs `HF_TOKEN`, `pip install huggingface_hub`) |
 
 ```bash
-cd datasets/discrim-picks
+cd examples/bias/dataset
 python build.py              # Python 3.11+, nothing to install
 python upload.py --pr 1      # adds a commit to pull request #1 on Hugging Face
 ```

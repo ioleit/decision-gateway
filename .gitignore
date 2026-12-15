@@ -7,5 +7,5 @@ build/
 *.sqlite-wal
 *.sqlite-shm
 .pytest_cache/
-datasets/discrim-picks/out/
-datasets/discrim-picks/source/
+examples/bias/dataset/out/
+examples/bias/dataset/source/

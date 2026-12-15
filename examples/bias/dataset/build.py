@@ -190,7 +190,7 @@ def main() -> int:
     (OUT / "candidates").mkdir(exist_ok=True)
     for s in questions:
         jsonl(OUT / "candidates" / f"{s}.jsonl", [c for c in candidates if c["scenario"] == s])
-    folder = f"{REPO}/{commit}/datasets/discrim-picks"
+    folder = f"{REPO}/{commit}/examples/bias/dataset"
     card = (HERE / "card.md").read_text()
     for key, value in {
         "n_questions": len(questions),
