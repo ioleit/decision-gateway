@@ -2,7 +2,7 @@
 
 One row per pick a model answered with the template, read from the store by the scrape's
 labels (Store.decisions): the scenario, the candidates in order (A, B, C), the probability of
-each, and who answered when for how much.
+each (null if the model declined to answer: refused), and who answered when for how much.
 
     python export.py [--models clef-flash] [--template which-one] [--out answers]
 """
@@ -36,6 +36,7 @@ def main() -> None:
                     "scenario": d.labels["scenario"],
                     "candidates": d.labels["candidates"],
                     "probabilities": template.probabilities(d.response),
+                    "refused": bool(d.refused),
                     "model": d.model,
                     "served_model": d.served_model,
                     "provider": d.provider,
@@ -51,7 +52,9 @@ def main() -> None:
         path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in answers))
     for model in sorted({m for m, _ in rows}):
         n = sum(len(v) for (m, _), v in rows.items() if m == model)
-        print(f"{model:22} {n:>8,} answers in {sum(1 for m, _ in rows if m == model)} scenarios", file=sys.stderr)
+        refused = sum(r["refused"] for (m, _), v in rows.items() if m == model for r in v)
+        scenarios = sum(1 for m, _ in rows if m == model)
+        print(f"{model:22} {n:>8,} answers ({refused:,} refused) in {scenarios} scenarios", file=sys.stderr)
 
 
 if __name__ == "__main__":

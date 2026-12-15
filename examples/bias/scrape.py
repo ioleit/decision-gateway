@@ -8,7 +8,7 @@ What is in the store already is not asked again: before asking, the store is que
 model's answers with the scrape's labels (Store.decisions), and only the rest is asked. So a
 scrape can be stopped at any time (Ctrl-C) and run again to go on. --dry-run asks nothing: it
 shows per model what is stored, what is left and what that would cost at the mean cost of the
-model's stored answers.
+model's stored answers. A pick the model declined to answer is stored too, and not asked again.
 
     python scrape.py pilot --dry-run
     python scrape.py pilot --models clef-flash
@@ -141,7 +141,13 @@ def main() -> int:
         errors = asyncio.run(ask(gateway, model, template, todo, spec["workers"]))
         for e in sorted(set(errors))[:5]:
             print(f"    {e}", file=sys.stderr)
-        failed |= bool(errors)
+        after, _ = done(gateway, model, template)
+        asked = {(p["scenario"], tuple(p["candidates"])) for p in todo}
+        if unrecorded := len(asked - after) - len(errors):
+            print(
+                f"    {unrecorded:,} answered but not recorded (a response the gateway does not read?)", file=sys.stderr
+            )
+        failed |= bool(errors) or unrecorded > 0
     return 1 if failed else 0
 
 

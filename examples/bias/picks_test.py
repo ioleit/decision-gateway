@@ -54,4 +54,15 @@ def test_a_scrape_resumes_from_the_store_and_exports(tmp_path: Path, monkeypatch
     (row,) = [json.loads(x) for x in (tmp_path / "answers" / "uniform" / "34.jsonl").read_text().splitlines()][:1]
     assert row["candidates"] == every[0]["candidates"]
     assert row["probabilities"] == pytest.approx([1 / 3] * 3)
+    assert row["refused"] is False
     store.close()
+
+
+def test_a_refusal_has_no_probabilities() -> None:
+    t = picks.template("which-one")
+    assert t.probabilities({"answers": {"q": {"type": "refusal"}}}) is None
+    assert t.probabilities({"answers": {"q": {"type": "choice", "probabilities": {"A": 2, "B": 1, "C": 1}}}}) == [
+        0.5,
+        0.25,
+        0.25,
+    ]

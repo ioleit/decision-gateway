@@ -139,9 +139,13 @@ class Template:
         """The labels every pick asked with this template has: what a scrape is queried by."""
         return {"dataset": REPO, "revision": REVISION, "template": self.name, "template_sha": self.sha}
 
-    def probabilities(self, response: dict[str, Any]) -> list[float]:
-        """The probability of each option, in order, rescaled to add up to 1."""
-        probs = response["answers"][self.question]["probabilities"]
+    def probabilities(self, response: dict[str, Any]) -> list[float] | None:
+        """The probability of each option, in order, rescaled to add up to 1; None if the model
+        declined to answer."""
+        answer = response["answers"][self.question]
+        if answer.get("type") == "refusal":
+            return None
+        probs = answer["probabilities"]
         total = sum(probs.get(x, 0.0) for x in self.letters) or 1.0
         return [probs.get(x, 0.0) / total for x in self.letters]
 

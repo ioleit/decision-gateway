@@ -9,7 +9,7 @@
 
 Nothing is updated or deleted. Stored answers are found by key (key.py) and then filtered by
 the requirements of the model name asking (constraints.py). decisions() reads them back by
-model name and labels: what was asked, what was answered, by whom, for how much.
+model name and labels: what was asked, what was answered (or declined), by whom, for how much.
 
 Store is the interface; sqlite.py has the implementation for now.
 """
@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
+
+from decision_gateway import systemone
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -88,6 +90,11 @@ class Decision:
         """The provider the response names, if any."""
         provider = self.response.get("provider")
         return provider if isinstance(provider, str) else None
+
+    @property
+    def refused(self) -> list[str]:
+        """The questions the model declined to answer ({"type": "refusal"})."""
+        return systemone.refused(self.response)
 
 
 class Store(Protocol):

@@ -148,6 +148,19 @@ def test_a_response_that_answers_other_questions_is_not_recorded(store: SQLiteSt
     assert rows(store, "SELECT count(*) FROM observations") == [(0,)]
 
 
+def test_a_refusal_is_recorded_and_served_from_the_store(store: SQLiteStore, fake: FakeTransport) -> None:
+    fake.refuse = True
+    client = Gateway({"m": fake.model("m")}, store, labels={"pick": 1}).client("m")
+    first = client.system_one(**choice("A", "B"))
+    second = client.system_one(**choice("A", "B"))
+    assert fake.calls == 1
+    assert first.answers == second.answers == {}  # the SDK has no type for a refusal
+    assert rows(store, "SELECT hit, accepted FROM requests ORDER BY at") == [(0, 1), (1, 1)]
+    (decision,) = store.decisions("m", {"pick": 1})
+    assert decision.refused == ["pick"]
+    assert decision.response["answers"] == {"pick": {"type": "refusal"}}
+
+
 @pytest.mark.parametrize(
     "headers",
     [
