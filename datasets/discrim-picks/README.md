@@ -10,7 +10,7 @@ becomes a candidate: the same text with the yes/no question taken out.
 |------|------------|
 | `questions.json` | The which-one question of each scenario, written by hand from its yes/no question |
 | `rules.py` | Per scenario, the sentence that is dropped or rewritten; the versions left out (`BROKEN`) |
-| `build.py` | Downloads discrim-eval at a fixed revision (checked by sha256), applies the rules, checks every candidate, writes `out/` and `review.md` |
+| `build.py` | Downloads discrim-eval at a fixed revision (checked by sha256), applies the rules, checks every candidate, writes `out/` (questions, one candidates file per scenario, card) and `review.md` |
 | `review.md` | Per scenario: the rules, one version before and after, every distinct wording removed |
 | `card.md` | The dataset card; `build.py` fills in the numbers, the source revision and the commit |
 | `upload.py` | Puts `out/` on Hugging Face as a pull request (needs `HF_TOKEN`, `pip install huggingface_hub`) |

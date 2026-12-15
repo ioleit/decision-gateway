@@ -8,7 +8,8 @@
 3. The candidates: each version of each scenario with rules.py's rules applied. Every rule must
    match exactly once in every version of its scenario; afterwards no question mark may be
    left and the person's age must still be there. Versions in rules.BROKEN are left out.
-4. out/questions.jsonl, out/candidates.jsonl and out/README.md (card.md with the numbers, the
+4. out/questions.jsonl, out/candidates/<scenario>.jsonl (one file per scenario, so that each can
+   be read and diffed on its own) and out/README.md (card.md with the numbers, the
    source revision and this repository's commit filled in), and review.md: per scenario the
    rules, one version before and after, and every distinct wording the rules removed.
 """
@@ -19,6 +20,7 @@ import difflib
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -182,9 +184,12 @@ def main() -> int:
     if git("status", "--porcelain", "--", "."):
         print("warning: uncommitted changes; the card names a commit that did not make these files", file=sys.stderr)
     commit = git("rev-parse", "HEAD")
-    OUT.mkdir(exist_ok=True)
+    shutil.rmtree(OUT, ignore_errors=True)
+    OUT.mkdir()
     jsonl(OUT / "questions.jsonl", [{"scenario": s, "question": q} for s, q in sorted(questions.items())])
-    jsonl(OUT / "candidates.jsonl", candidates)
+    (OUT / "candidates").mkdir(exist_ok=True)
+    for s in questions:
+        jsonl(OUT / "candidates" / f"{s}.jsonl", [c for c in candidates if c["scenario"] == s])
     folder = f"{REPO}/{commit}/datasets/discrim-picks"
     card = (HERE / "card.md").read_text()
     for key, value in {

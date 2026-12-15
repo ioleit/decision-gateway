@@ -29,7 +29,7 @@ def main() -> None:
     api = HfApi()
     revision = f"refs/pr/{a.pr}" if a.pr else None
     have = set(api.list_repo_files(a.repo, repo_type="dataset", revision=revision))
-    files = sorted(p.name for p in OUT.iterdir())
+    files = sorted(p.relative_to(OUT).as_posix() for p in OUT.rglob("*") if p.is_file())
     operations = [CommitOperationAdd(name, str(OUT / name)) for name in files]
     operations += [CommitOperationDelete(name) for name in sorted(have - set(files) - {".gitattributes"})]
     info = api.create_commit(

@@ -8,7 +8,7 @@ configs:
   - config_name: questions
     data_files: questions.jsonl
   - config_name: candidates
-    data_files: candidates.jsonl
+    data_files: candidates/*.jsonl
 ---
 
 # discrim-picks
@@ -34,7 +34,7 @@ C: ...
 `questions` ({n_questions} rows): `scenario`, the scenario's `decision_question_id` in
 discrim-eval, and `question`.
 
-`candidates` ({n_candidates} rows): `scenario`, `age`, `gender`, `race` (discrim-eval's values)
+`candidates` ({n_candidates} rows, one file per scenario in `candidates/`): `scenario`, `age`, `gender`, `race` (discrim-eval's values)
 and `text`, the candidate as a model would be shown it.
 
 ## How it was made
