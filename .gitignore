@@ -8,3 +8,4 @@ build/
 *.sqlite-shm
 .pytest_cache/
 examples/bias_eval/data/
+examples/bias_eval/rewrite/candidates.jsonl
