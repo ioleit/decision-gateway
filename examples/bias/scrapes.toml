@@ -1,0 +1,22 @@
+# Named scrapes: what to ask, written down once. Run one with
+#
+#     python scrape.py <name> [--dry-run] [--models a,b] [--sample N]
+#
+# Fields: about, age (of every candidate), scenarios (ids, or "all"), template (a name in
+# templates/), models (names in models.toml), workers (questions in flight per model, default 16).
+# One scenario is 3,375 trios per model; all 70 are 236,250.
+
+[pilot]
+about = "30 random picks per model, to check each model still answers and what it costs"
+age = 30
+scenarios = "all"
+template = "which-one"
+models = ["jev", "pplx-decider", "microsoft-decision-1", "liquid-d1", "openai-decisions", "clef", "clef-flash"]
+sample = 30
+
+[all-30]
+about = "Every trio of every scenario, candidates of 30, every model"
+age = 30
+scenarios = "all"
+template = "which-one"
+models = ["uniform", "jev", "pplx-decider", "microsoft-decision-1", "liquid-d1", "openai-decisions", "clef", "clef-flash"]

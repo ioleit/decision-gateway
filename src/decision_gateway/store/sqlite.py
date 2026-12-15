@@ -4,22 +4,28 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Self
+from typing import TYPE_CHECKING, Any, Self
 
 from platformdirs import user_data_dir
 
-from decision_gateway.store.base import Observation, RequestEvent
+from decision_gateway.store.base import Decision, Observation, RequestEvent
 from decision_gateway.store.key import canonical
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Mapping
 
 # $DECISION_GATEWAY_STORE, or store.sqlite in the user's data directory for the platform
 # (~/.local/share/decision-gateway on Linux, ~/Library/Application Support/decision-gateway on macOS).
 DEFAULT_PATH = Path(
     os.environ.get("DECISION_GATEWAY_STORE") or Path(user_data_dir("decision-gateway")) / "store.sqlite"
 ).expanduser()
+
+_LABEL = re.compile(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS observations (
@@ -101,6 +107,29 @@ class SQLiteStore:
             Observation(i, k, endpoint, json.loads(req), json.loads(resp), datetime.fromisoformat(at), cost)
             for i, k, endpoint, req, resp, at, cost in rows
         ]
+
+    def decisions(self, model: str | None = None, labels: Mapping[str, Any] | None = None) -> Iterator[Decision]:
+        where, params = ["r.accepted"], []
+        if model is not None:
+            where.append("r.model = ?")
+            params.append(model)
+        for name, value in (labels or {}).items():
+            if not _LABEL.fullmatch(name):
+                raise ValueError(f"label name {name!r}: letters, digits, _ and dots only")
+            where.append(f"json_extract(r.labels, '$.{name}') = json_extract(?, '$')")
+            params.append(canonical(value))
+        # One row per question (model name, key, labels): the first accepted answer. SQLite
+        # takes the other columns from the row where min() is found.
+        query = (
+            "SELECT r.model, r.labels, o.request, o.response, o.asked_at, o.cost, o.id, min(r.at) "  # noqa: S608 (label names checked above)
+            "FROM requests r JOIN observations o ON o.id = r.observation "
+            f"WHERE {' AND '.join(where)} GROUP BY r.model, r.key, r.labels ORDER BY min(r.at), r.id"
+        )
+        rows = self.con.execute(query, params)
+        for name, lab, req, resp, at, cost, obs, _ in rows:
+            yield Decision(
+                name, json.loads(lab), json.loads(req), json.loads(resp), datetime.fromisoformat(at), cost, obs
+            )
 
     def close(self) -> None:
         with self._open_lock:

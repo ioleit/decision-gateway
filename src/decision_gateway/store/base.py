@@ -8,7 +8,8 @@
                   whether it came from the store (a hit), and whether it was accepted.
 
 Nothing is updated or deleted. Stored answers are found by key (key.py) and then filtered by
-the requirements of the model name asking (constraints.py).
+the requirements of the model name asking (constraints.py). decisions() reads them back by
+model name and labels: what was asked, what was answered, by whom, for how much.
 
 Store is the interface; sqlite.py has the implementation for now.
 """
@@ -19,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator, Mapping
     from datetime import datetime
 
 
@@ -62,6 +64,32 @@ class RequestEvent:
     reason: str | None = None  # why not, if not accepted
 
 
+@dataclass(frozen=True)
+class Decision:
+    """An accepted answer to a request made under a model name, with the request's labels: a
+    request event joined with the observation that answered it."""
+
+    model: str  # the name in models.toml
+    labels: dict[str, Any]
+    request: dict[str, Any]  # the body as sent
+    response: dict[str, Any]  # the body as received
+    asked_at: datetime  # UTC, when the answer was received
+    cost: float | None
+    observation: str  # the observation's id
+
+    @property
+    def served_model(self) -> str | None:
+        """The model the response says answered."""
+        model = self.response.get("model")
+        return model if isinstance(model, str) else None
+
+    @property
+    def provider(self) -> str | None:
+        """The provider the response names, if any."""
+        provider = self.response.get("provider")
+        return provider if isinstance(provider, str) else None
+
+
 class Store(Protocol):
     def append_observation(self, observation: Observation) -> None: ...
 
@@ -69,4 +97,10 @@ class Store(Protocol):
 
     def observations(self, key: str) -> list[Observation]:
         """The observations for a key, oldest first."""
+        ...
+
+    def decisions(self, model: str | None = None, labels: Mapping[str, Any] | None = None) -> Iterator[Decision]:
+        """The accepted answers, oldest first: for one model name or all, and for requests
+        whose labels have these values (a dotted name reaches into a nested label). A
+        question asked again under the same model name and labels is answered once."""
         ...

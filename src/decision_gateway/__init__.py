@@ -14,7 +14,7 @@ from decision_gateway.config import ModelConfig
 from decision_gateway.constraints import Constraint, ConstraintViolatedError
 from decision_gateway.gateway import Gateway
 from decision_gateway.labels import label_headers, labels
-from decision_gateway.store import Observation, RequestEvent, SQLiteStore, Store
+from decision_gateway.store import Decision, Observation, RequestEvent, SQLiteStore, Store
 from decision_gateway.systemone import RoutedResponse
 from decision_gateway.transports.gateway_transport import AsyncGatewayTransport, GatewayTransport
 
@@ -22,6 +22,7 @@ __all__ = [
     "AsyncGatewayTransport",
     "Constraint",
     "ConstraintViolatedError",
+    "Decision",
     "Gateway",
     "GatewayTransport",
     "ModelConfig",

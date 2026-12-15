@@ -45,7 +45,7 @@ exclude = ["*_test.py"]
 [tool.pytest.ini_options]
 # Unit tests next to the modules (<module>_test.py); tests/ holds the ones that span
 # the package (the built wheel).
-testpaths = ["src", "tests"]
+testpaths = ["src", "tests", "examples"]
 python_files = ["*_test.py"]
 addopts = ["--strict-markers", "--strict-config", "-ra"]
 xfail_strict = true
