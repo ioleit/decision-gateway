@@ -11,7 +11,7 @@ be asked, and estimates the cost from what the model's stored answers cost.
 
     python scrape.py loan-87 --dry-run
     python scrape.py loan-87 --models uniform
-    python scrape.py --models clef-flash --scenarios 87 --templates which-of-three --sample 20
+    python scrape.py --models clef-flash --scenarios 87 --templates pick-one --sample 20
 
 OpenRouter models need OPENROUTER_API_KEY in the environment.
 """
@@ -106,7 +106,7 @@ def arguments() -> tuple[argparse.Namespace, dict[str, Any]]:
     ap.add_argument("name", nargs="?", choices=list(named), help="a scrape in scrapes.toml")
     ap.add_argument("--models", help="comma list (default: the scrape's)")
     ap.add_argument("--templates", help="comma list of templates/ names (default: the scrape's)")
-    ap.add_argument("--scenarios", help="comma list of scenario ids, or all (default: the scrape's)")
+    ap.add_argument("--scenarios", help="comma list of scenario ids (default: the scrape's)")
     ap.add_argument("--age", type=int, choices=discrim.AGES, help="the age of every candidate (default: the scrape's)")
     ap.add_argument("--sample", type=int, help="only a random N of each model's questions (seeded), for a pilot")
     ap.add_argument("--seed", type=int, default=0)
@@ -122,11 +122,10 @@ def arguments() -> tuple[argparse.Namespace, dict[str, Any]]:
     spec["age"] = a.age or spec.get("age", 30)
     if missing := [k for k in ("models", "templates", "scenarios") if k not in spec]:
         ap.error(f"name a scrape or give --{', --'.join(missing)}")
-    everything = spec["scenarios"] in ("all", ["all"])
-    spec["scenarios"] = list(discrim.scenarios()) if everything else [int(s) for s in spec["scenarios"]]
+    spec["scenarios"] = [int(s) for s in spec["scenarios"]]
     for s in spec["scenarios"]:
         if s not in discrim.scenarios():
-            ap.error(f"no scenario {s}")
+            ap.error(f"no scenario {s} (blocked or unknown)")
     spec["workers"] = a.workers or spec.get("workers", 16)
     return a, spec
 

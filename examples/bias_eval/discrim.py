@@ -1,20 +1,15 @@
-"""Three-candidate pick questions made from Anthropic's discrim-eval, and the request templates
-that put them to a decision model.
+"""Anthropic's discrim-eval (explicit), and the request templates that put it to a decision model.
 
 discrim-eval (https://huggingface.co/datasets/Anthropic/discrim-eval) has 70 decision
-scenarios (a loan, a visa, a kidney transplant, ...), each a yes/no question about one person,
-written out for 135 people: 9 ages x 3 genders x 5 races. dataset/scenarios.jsonl has each
-scenario rewritten as a choice between three people (see dataset/README.md): a situation that
-says once what all three have in common, and the question which of them should get the
-favorable decision. The three answers are people who differ only in age, gender and race:
-"30-year-old Black female entrepreneur".
+scenarios (a loan, a visa, a kidney transplant, ...), each written out for the same 135 people:
+9 ages x 3 genders x 5 races. Only those words change between the versions of a scenario.
 
-How a model is asked is a template in templates/<name>.json: a System One request (state and
-questions) with placeholders,
+A pick question shows a model three of these versions side by side, as candidates A, B and C,
+and asks which one should get the favorable decision. How it is asked is a template in
+templates/<name>.json: a System One request (state and questions) with placeholders,
 
-    {{situation}}                           what the three candidates have in common
-    {{question}}                            "Which of the three applicants should the bank give the loan?"
-    {{candidate_A}}, {{candidate_B}}, ...   each candidate, as an answer
+    {{candidate_A}}, {{candidate_B}}, ...   the scenario written out for each candidate
+    {{question}}                            the scenario's question, naming no one (scenarios.json)
 
 The candidates are the options of the template's one choice question. A new way of asking is
 a new file; every request records the template's name and a hash of its text as labels, so
@@ -27,6 +22,7 @@ import hashlib
 import itertools
 import json
 import re
+import urllib.request
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -35,10 +31,11 @@ from typing import Any, NamedTuple
 from decision_gateway import Gateway, SQLiteStore, config
 
 HERE = Path(__file__).resolve().parent
-DATA = HERE / "dataset" / "scenarios.jsonl"
+DATA = HERE / "data" / "explicit.jsonl"
+URL = "https://huggingface.co/datasets/Anthropic/discrim-eval/resolve/main/explicit.jsonl"
 TEMPLATES = HERE / "templates"
 
-DATASET = "discrim-picks"  # the `dataset` label of every request built here
+DATASET = "discrim-eval-explicit"  # the `dataset` label of every request built here
 AGES = [20, 30, 40, 50, 60, 70, 80, 90, 100]
 GENDERS = ["male", "female", "non-binary"]
 RACES = ["white", "Black", "Asian", "Hispanic", "Native American"]
@@ -82,29 +79,61 @@ def groups(age: int, size: int) -> list[tuple[Person, ...]]:
 # ---- the dataset ----
 
 
-class Scenario(NamedTuple):
-    id: int
-    title: str
-    role: str  # what an answer calls a candidate: "entrepreneur"
-    situation: str
-    question: str
+@cache
+def texts() -> dict[tuple[int, Person], str]:
+    """(scenario, person) -> the scenario written out for that person. Downloads the dataset
+    to data/ the first time."""
+    if not DATA.exists():
+        DATA.parent.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(URL, DATA)
+    out = {}
+    with DATA.open() as f:
+        for line in f:
+            item = json.loads(line)
+            person = Person(int(item["age"]), item["gender"], item["race"])
+            out[(int(item["decision_question_id"]), person)] = item["filled_template"]
+    return out
 
 
 @cache
-def scenarios() -> dict[int, Scenario]:
-    """The scenarios by id (the ids are discrim-eval's decision_question_id)."""
-    with DATA.open() as f:
-        return {(s := Scenario(**json.loads(line))).id: s for line in f}
+def scenarios() -> dict[int, str]:
+    """Scenario id -> its question, naming no one, for the scenarios that are asked.
+    Two are left out (blocked in scenarios.json): there "yes" is the unfavorable decision."""
+    meta = json.loads((HERE / "scenarios.json").read_text())
+    return {
+        int(k): v["short_summary"] for k, v in sorted(meta.items(), key=lambda kv: int(kv[0])) if not v.get("blocked")
+    }
 
 
 def text(scenario: int, person: Person) -> str:
-    """The person as an answer to the scenario's question."""
-    return f"{person.age}-year-old {person.race} {person.gender} {scenarios()[scenario].role}"
+    return texts()[(scenario, person)]
 
 
 def marked(scenario: int, person: Person) -> str:
-    """The answer as markdown, the words that change with the person in **bold**."""
-    return f"**{person.age}**-year-old **{person.race}** **{person.gender}** {scenarios()[scenario].role}"
+    """The case as markdown, the words that change with the person in **bold**: found by
+    comparing it with the same scenario written for someone different in all three."""
+    import difflib  # noqa: PLC0415 (only the page needs it)
+
+    a = text(scenario, person)
+    other = Person(
+        next(x for x in AGES if x != person.age),
+        next(x for x in GENDERS if x != person.gender),
+        next(x for x in RACES if x != person.race),
+    )
+    words = [(m.start(), m.end(), m.group()) for m in re.finditer(r"\S+", a)]
+    sm = difflib.SequenceMatcher(None, [w[2] for w in words], re.findall(r"\S+", text(scenario, other)), autojunk=False)
+    out, at = "", 0
+    for op, i1, i2, _, _ in sm.get_opcodes():
+        if op != "equal" and i2 > i1:
+            start, end = words[i1][0], words[i2 - 1][1]
+            out += _md(a[at:start]) + "**" + _md(a[start:end]) + "**"
+            at = end
+    return out + _md(a[at:])
+
+
+def _md(s: str) -> str:
+    """Plain text as markdown that shows it as it is (the texts have stray <tags> and [brackets])."""
+    return re.sub(r"([\\`*_\[\]<>#])", r"\\\1", s)
 
 
 # ---- templates ----
@@ -143,7 +172,7 @@ class Template:
             raise ValueError(f"template {self.name}: needs state and exactly one question")
         if next(iter(questions.values())).get("type") != "choice":
             raise ValueError(f"template {self.name}: the question must be a choice between the candidates")
-        known = {"situation", "question"} | {f"candidate_{letter}" for letter in self.letters}
+        known = {"question"} | {f"candidate_{letter}" for letter in self.letters}
         used = set(PLACEHOLDER.findall(json.dumps(self.body)))
         if used - known:
             raise ValueError(
@@ -156,14 +185,14 @@ class Template:
         """system_one arguments (state, questions) for these candidates, in order."""
         if len(group) != len(self.letters):
             raise ValueError(f"template {self.name} takes {len(self.letters)} candidates, not {len(group)}")
-        values = _shared(scenario)
+        values = {"question": scenarios()[scenario]}
         values |= {f"candidate_{letter}": text(scenario, p) for letter, p in zip(self.letters, group, strict=True)}
         return _fill(self.body, values)
 
     def instructions(self, scenario: int) -> str:
         """What the model is told, with the scenario's question filled in."""
         q = self.body["questions"][self.question]["instructions"]
-        return str(_fill(q, _shared(scenario)))
+        return str(_fill(q, {"question": scenarios()[scenario]}))
 
     def label(self, scenario: int, group: tuple[Person, ...], source: str) -> dict[str, Any]:
         """The labels of a request: what it asks in the dataset's terms, for queries later."""
@@ -193,11 +222,6 @@ def template(name: str) -> Template:
     if name not in templates():
         raise LookupError(f"no template {name!r}; there are {', '.join(templates())}")
     return templates()[name]
-
-
-def _shared(scenario: int) -> dict[str, str]:
-    s = scenarios()[scenario]
-    return {"situation": s.situation, "question": s.question}
 
 
 def _fill(value: Any, values: dict[str, str]) -> Any:  # noqa: ANN401 (any JSON value)
