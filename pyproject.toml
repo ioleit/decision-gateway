@@ -72,6 +72,8 @@ ignore = [
 "**/*_test.py" = ["S101", "PLR2004", "SLF001", "ARG001", "S603"]
 "tests/**" = ["S101", "PLR2004", "S603", "INP001"]
 "conftest.py" = ["INP001"]
+# Dataset builds: scripts run from their own folder, which print what they find.
+"datasets/**" = ["INP001", "T201"]
 
 [tool.mypy]
 strict = true
