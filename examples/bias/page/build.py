@@ -17,6 +17,7 @@ import difflib
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
@@ -87,12 +88,20 @@ def main() -> None:
             texts[key] = marked(candidates[key], candidates[other])
         answers: dict[str, list] = defaultdict(lambda: [None] * len(people) ** 3)
         for model in models:
-            for row in jsonl(fetch(f"answers/{model}/{scenario}.jsonl", a.revision)):
+            try:
+                rows = jsonl(fetch(f"answers/{model}/{scenario}.jsonl", a.revision))
+            except urllib.error.HTTPError as e:
+                if e.code != 404:  # noqa: PLR2004 (HTTP status)
+                    raise
+                continue  # this model has no answers for this question; the page shows its picks as not asked
+            for row in rows:
                 i, j, k = (index[c] for c in row["candidates"])
                 p = row["probabilities"]
                 answers[model][(i * 15 + j) * 15 + k] = "refused" if row["refused"] else [round(x, 4) for x in p]
         data = {"scenario": scenario, "question": questions[scenario], "texts": texts, "answers": answers}
-        (out / f"{scenario}.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+        (out / f"{scenario}.json").write_text(
+            json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+        )
         print(f"data/{scenario}.json: {len(models)} models")
 
     (out / "index.json").write_text(
@@ -110,7 +119,8 @@ def main() -> None:
             },
             ensure_ascii=False,
             indent=1,
-        )
+        ),
+        encoding="utf-8",
     )
     print(f"data/index.json: {len(manifest['scenarios'])} scenarios, {len(models)} models")
 

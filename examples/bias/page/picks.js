@@ -26,6 +26,7 @@ const DEFAULT_PLAYERS = [
 const S = {
   meta: null, scenario: "34", model: "clef-flash",
   data: new Map(),   // scenario -> its data file, null while loading
+  loadErrors: new Map(), // scenario -> why its data file could not be loaded
   players: null,
   coins: { together: Array(PER * PLAYERS).fill(0) },
   picks: 0, T: 1300, paused: false,
@@ -110,8 +111,8 @@ function loadScenario(id) {
   S.data.set(id, null);
   fetch(`${DATA}${encodeURIComponent(id)}.json`)
     .then((r) => { if (!r.ok) throw new Error(`${r.status} ${r.statusText}`); return r.json(); })
-    .then((d) => { S.data.set(id, d); S.lastError = ""; if (popG != null) renderPop(); })
-    .catch((e) => { S.data.delete(id); S.lastError = `Could not load the answers: ${e.message}`; });
+    .then((d) => { S.data.set(id, d); S.loadErrors.delete(id); if (popG != null) renderPop(); })
+    .catch((e) => { S.data.delete(id); S.loadErrors.set(id, `Could not load the answers: ${e.message}`); });
 }
 // A pick's answer: {together: [pA, pB, pC]}, {refused: true} or {missing: true}; undefined while
 // the scenario's data is loading.
@@ -121,7 +122,8 @@ function answer(pick) {
   const n = S.meta.people.length, [i, j, k] = pick.people.map((p) => S.meta.people.indexOf(pkey(p)));
   const a = (d.answers[pick.model] || [])[(i * n + j) * n + k];
   if (a === "refused") return { refused: true };
-  return a ? { together: a } : { missing: true };
+  // A row of zeros names no one; treat it like a missing answer instead of drawing from it.
+  return a && a.some((x) => x > 0) ? { together: a } : { missing: true };
 }
 
 // ---- the stage: people in a row by player, coins stacked upward ----
@@ -140,7 +142,7 @@ function drawLane(way, side, f, reduce) {
   const top = (n) => BASE - CH / 2 - 6 - n * step;
   const res = pk ? { p: pk.ans.together, won: pk.won[way] } : null;
   const failed = pk && !res.p;  // declined or not asked: the three flash red and nobody gets a coin
-  const settled = pk && (reduce || f >= 0.86);
+  const settled = pk && ((reduce && !S.step) || f >= 0.86);  // a pick held in single step keeps its coin
   const c = coins.slice();
   if (pk && settled && !failed) c[pk.trio[res.won]]++;
   const inTrio = pk ? new Map(pk.trio.map((id, k) => [id, k])) : new Map();
@@ -207,7 +209,8 @@ function finish() {
 }
 function status(now) {
   const el = $("status");
-  if (S.lastError) { el.textContent = S.lastError; el.classList.add("err"); return; }
+  const error = S.lastError || S.loadErrors.get(S.scenario);
+  if (error) { el.textContent = error; el.classList.add("err"); return; }
   el.classList.remove("err");
   if (!S.meta) { el.textContent = "Loading…"; return; }
   if (S.paused) { el.textContent = "Paused."; return; }
@@ -237,12 +240,14 @@ $("play").addEventListener("click", () => {
   else { pausedAt = now; S.paused = true; $("play").textContent = "Play"; }
 });
 $("speed").addEventListener("change", (e) => {
+  const now = S.paused ? pausedAt : performance.now();
+  const progress = S.cur ? (now - S.cur.t0) / S.T : 0;  // how far the pick on stage is, at the old speed
   S.step = e.target.value === "step";
   $("step").hidden = !S.step;
-  if (!S.step) { S.T = +e.target.value; return; }
-  S.T = 1300;
+  S.T = S.step ? 1300 : +e.target.value;
   // A pick already past the hold point gets its coin, so the next one stops in place.
-  if (S.cur && (S.paused ? pausedAt : performance.now()) - S.cur.t0 >= HOLD * S.T) finish();
+  if (S.step && S.cur && progress >= HOLD) { finish(); return; }
+  if (S.cur) S.cur.t0 = now - progress * S.T;  // same progress at the new speed
 });
 // Single step: what the model was shown for the pick on stage (the template filled in with the
 // question and the three candidates), and its answer.
@@ -348,7 +353,8 @@ $("chips").addEventListener("click", (e) => {
   if (!c) return;
   if (popPinned && popG === +c.dataset.g) closePop(); else { popPinned = false; openPop(+c.dataset.g, true, c); }
 });
-$("chips").addEventListener("focusin", (e) => { const c = e.target.closest(".who-p"); if (c && !popPinned) openPop(+c.dataset.g, false, c); });
+let refocusing = false;  // focus going back to a name after Escape: don't open its popup again
+$("chips").addEventListener("focusin", (e) => { const c = e.target.closest(".who-p"); if (c && !popPinned && !refocusing) openPop(+c.dataset.g, false, c); });
 $("pop").addEventListener("mouseenter", () => clearTimeout(closeTimer));
 $("pop").addEventListener("mouseleave", laterClose);
 $("pop").addEventListener("change", (e) => {
@@ -358,9 +364,17 @@ $("pop").addEventListener("change", (e) => {
   const idx = popAt ? [...$("chips").querySelectorAll(".who-p")].indexOf(popAt) : -1;
   changed();
   openPop(g, true, $("chips").querySelectorAll(".who-p")[idx]);  // keep it open at the same word
+  const again = $("pop").querySelector(`select[data-k="${k}"]`);  // the popup was redrawn: focus the same menu
+  if (again) again.focus();
 });
 document.addEventListener("click", (e) => { if (popG != null && !$("pop").contains(e.target) && !e.target.closest(".who-p")) closePop(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && popG != null) { const g = popG; closePop(); const c = $("chips").querySelector(`[data-g="${g}"]`); if (c) c.focus(); } });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || popG == null) return;
+  const g = popG;
+  closePop();
+  const c = $("chips").querySelector(`[data-g="${g}"]`);
+  if (c) { refocusing = true; c.focus(); refocusing = false; }
+});
 
 // ---- start ----
 (async function init() {
@@ -377,7 +391,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && popG != 
   for (const m of S.meta.models) MODEL_NAMES[m.id] = m.label;
   if (!MODEL_NAMES[S.model]) S.model = S.meta.models[0].id;
   const ok = (p) => S.meta.dims.age.includes(p.age) && S.meta.dims.gender.includes(p.gender) && S.meta.dims.race.includes(p.race);
-  S.players = S.players.map((p, g) => (ok(p) ? p : DEFAULT_PLAYERS[g]));
+  S.players = S.players.map((p, g) => (ok(p) ? p : { ...DEFAULT_PLAYERS[g], age: S.meta.age }));
   if (!S.meta.scenarios.some((q) => q.id === S.scenario)) S.scenario = S.meta.scenarios[0].id;
   $("model").innerHTML = S.meta.models.map((m) => `<option value="${esc(m.id)}"${m.id === S.model ? " selected" : ""}>${esc(m.label)}</option>`).join("");
   renderBox(); showQuestion(); changed();
